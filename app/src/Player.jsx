@@ -1,0 +1,245 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import {
+  ArrowClockwise,
+  ArrowSquareOut,
+  Play,
+  SpinnerGap,
+} from "@phosphor-icons/react";
+let audioContext;
+const nodes = new WeakMap();
+function audio(video, volume) {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) {
+    video.volume = volume;
+    return;
+  }
+  audioContext ||= new Context();
+  if (!nodes.has(video)) {
+    const source = audioContext.createMediaElementSource(video),
+      gain = audioContext.createGain();
+    source.connect(gain);
+    gain.connect(audioContext.destination);
+    nodes.set(video, gain);
+  }
+  nodes.get(video).gain.value = volume;
+  audioContext.resume().catch(() => {});
+}
+export const Player = forwardRef(function Player(
+  { item, progress, volume, autoPlay, onProgress, onEnded, onPlaying },
+  ref,
+) {
+  const video = useRef(null),
+    wanted = useRef(!!autoPlay),
+    initial = useRef(progress?.completed ? 0 : progress?.position || 0),
+    last = useRef(-1),
+    volumeRef = useRef(volume);
+  const [src, setSrc] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [playing, setPlaying] = useState(false),
+    [attempt, setAttempt] = useState(0);
+  const report = (complete = false) => {
+    const el = video.current;
+    if (el && Number.isFinite(el.currentTime) && el.readyState > 0)
+      onProgress(
+        el.currentTime,
+        Number.isFinite(el.duration) ? el.duration : item.duration,
+        complete || el.ended,
+      );
+  };
+  const play = () => {
+    wanted.current = true;
+    const el = video.current;
+    if (!el || !el.getAttribute("src")) return;
+    audio(el, volumeRef.current);
+    el.play().catch((e) => {
+      if (e.name !== "AbortError") {
+        wanted.current = false;
+        setError(
+          e.name === "NotAllowedError"
+            ? "浏览器需要你点击这个画面开始播放"
+            : "播放未能开始，请重试",
+        );
+      }
+    });
+  };
+  useImperativeHandle(ref, () => ({
+    play,
+    pause: () => {
+      wanted.current = false;
+      video.current?.pause();
+      report();
+    },
+    toggle: () =>
+      video.current?.paused
+        ? play()
+        : ((wanted.current = false), video.current.pause()),
+    seek: (seconds) => {
+      const el = video.current;
+      if (el?.readyState > 0) {
+        el.currentTime = Math.min(seconds, el.duration || item.duration);
+        report();
+      }
+    },
+    save: report,
+  }));
+  useEffect(() => {
+    const c = new AbortController();
+    let disposed = false;
+    setBusy(true);
+    fetch(`/api/playback/${item.bvid}?p=${item.page}`, { signal: c.signal })
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error);
+        return j;
+      })
+      .then((j) => {
+        if (!disposed) {
+          setSrc(j.url);
+          setError("");
+        }
+      })
+      .catch((e) => {
+        if (!disposed) {
+          setBusy(false);
+          setError(e.message || "视频无法加载");
+        }
+      });
+    return () => {
+      disposed = true;
+      c.abort();
+      const el = video.current;
+      el?.pause();
+    };
+  }, [item.bvid, item.page, attempt]);
+  useEffect(() => {
+    volumeRef.current = volume;
+    const el = video.current;
+    if (el && nodes.has(el)) nodes.get(el).gain.value = volume;
+    else if (el) el.volume = volume;
+  }, [volume]);
+  useEffect(() => {
+    // A newly paired device may already have mounted this same video at zero.
+    // Adopt the received bookmark while paused; never seek an actively playing device remotely.
+    const el = video.current,
+      position = progress?.completed ? 0 : progress?.position || 0;
+    if (!el || el.readyState === 0) {
+      initial.current = position;
+      return;
+    }
+    if (el.paused && !el.seeking && Math.abs(el.currentTime - position) > 2)
+      el.currentTime = Math.min(position, Math.max(0, el.duration - 0.5));
+  }, [progress?.updatedAt, progress?.position]);
+  return (
+    <div className={`video-surface ${playing ? "is-playing" : ""}`}>
+      <video
+        ref={video}
+        src={src || undefined}
+        poster={item.cover}
+        playsInline
+        preload="metadata"
+        aria-label={item.title}
+        onLoadedMetadata={() => {
+          const el = video.current;
+          if (initial.current > 0)
+            el.currentTime = Math.min(
+              initial.current,
+              Math.max(0, el.duration - 0.5),
+            );
+          initial.current = 0;
+          setBusy(false);
+        }}
+        onCanPlay={() => {
+          setBusy(false);
+          if (wanted.current && video.current?.paused) play();
+        }}
+        onWaiting={() => {
+          if (wanted.current) setBusy(true);
+        }}
+        onPlaying={() => {
+          setBusy(false);
+          setError("");
+          setPlaying(true);
+          onPlaying(true);
+        }}
+        onPause={() => {
+          setPlaying(false);
+          onPlaying(false);
+          report();
+        }}
+        onTimeUpdate={() => {
+          const t = video.current?.currentTime || 0;
+          if (Math.abs(t - last.current) >= 0.75) {
+            last.current = t;
+            report();
+          }
+        }}
+        onEnded={() => {
+          wanted.current = false;
+          setPlaying(false);
+          report(true);
+          onEnded(video.current.duration);
+        }}
+        onError={() => {
+          if (src) {
+            setBusy(false);
+            setError("视频源暂时无法播放，请重试或打开 B 站");
+          }
+        }}
+        onClick={() =>
+          video.current?.paused
+            ? play()
+            : ((wanted.current = false), video.current.pause())
+        }
+      />
+      {!playing && !busy && !error && (
+        <button
+          className="video-play"
+          aria-label={`播放${item.kind === "course" ? "课程" : "内容"}`}
+          onClick={play}
+        >
+          <Play size={26} weight="fill" />
+        </button>
+      )}
+      {busy && (
+        <div className="media-loading">
+          <SpinnerGap className="spin" size={26} />
+          <span>正在连接视频</span>
+        </div>
+      )}
+      {error && (
+        <div className="media-error" role="alert">
+          <span>{error}</span>
+          <div>
+            <button
+              className="small-button"
+              onClick={() => {
+                setError("");
+                setSrc("");
+                setAttempt((x) => x + 1);
+              }}
+            >
+              <ArrowClockwise size={16} />
+              重试
+            </button>
+            <a
+              className="small-button"
+              href={item.source}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ArrowSquareOut size={16} />
+              B站播放
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});

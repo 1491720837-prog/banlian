@@ -1,0 +1,10 @@
+services:
+  banlian:
+    build: ./app
+    ports:
+      - "8787:8787"
+    volumes:
+      - banlian-data:/app/data
+    restart: unless-stopped
+volumes:
+  banlian-data:
