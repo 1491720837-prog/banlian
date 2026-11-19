@@ -59,7 +59,9 @@ export function reduceSession(s, action) {
     const item = {
       ...action.item,
       kind: action.kind,
-      id: `${action.kind}:${action.item.bvid}:${action.item.page}`,
+      id: action.item.sourceId
+        ? `${action.kind}:${action.item.provider}:${action.item.sourceId}`
+        : `${action.kind}:${action.item.bvid}:${action.item.page}`,
       updatedAt: t,
     };
     const ids = s.queues[action.kind].ids;
@@ -74,13 +76,14 @@ export function reduceSession(s, action) {
         },
       },
       active:
-        !s.active[action.kind].id || action.now
+        item.provider !== "web" && (!s.active[action.kind].id || action.now)
           ? { ...s.active, [action.kind]: { id: item.id, updatedAt: t } }
           : s.active,
     };
   }
   if (action.type === "select") {
     if (action.id && !s.queues[action.kind].ids.includes(action.id)) return s;
+    if (s.items[action.id]?.provider === "web") return s;
     const progress = action.id && s.progress[action.id];
     return {
       ...s,
@@ -136,6 +139,21 @@ export function reduceSession(s, action) {
     return {
       ...s,
       queues: { ...s.queues, [action.kind]: { ids, updatedAt: t } },
+    };
+  }
+  if (action.type === "reorder") {
+    const ids = action.ids,
+      previous = s.queues[action.kind].ids;
+    if (
+      !Array.isArray(ids) ||
+      ids.length !== previous.length ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !previous.includes(id))
+    )
+      return s;
+    return {
+      ...s,
+      queues: { ...s.queues, [action.kind]: { ids: [...ids], updatedAt: t } },
     };
   }
   if (action.type === "remove") {

@@ -14,6 +14,15 @@ import {
 let audioContext;
 const nodes = new WeakMap();
 function audio(video, volume) {
+  // Android and desktop browsers support independent native media volume.
+  // iPadOS ignores that setting, so only those devices need a Web Audio mixer.
+  const ios =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!ios) {
+    video.volume = volume;
+    return;
+  }
   const Context = window.AudioContext || window.webkitAudioContext;
   if (!Context) {
     video.volume = volume;
@@ -31,7 +40,16 @@ function audio(video, volume) {
   audioContext.resume().catch(() => {});
 }
 export const Player = forwardRef(function Player(
-  { item, progress, volume, autoPlay, onProgress, onEnded, onPlaying },
+  {
+    item,
+    progress,
+    volume,
+    rate = 1,
+    autoPlay,
+    onProgress,
+    onEnded,
+    onPlaying,
+  },
   ref,
 ) {
   const video = useRef(null),
@@ -93,7 +111,19 @@ export const Player = forwardRef(function Player(
     const c = new AbortController();
     let disposed = false;
     setBusy(true);
-    fetch(`/api/playback/${item.bvid}?p=${item.page}`, { signal: c.signal })
+    fetch(
+      item.provider === "direct"
+        ? "/api/direct/playback"
+        : `/api/playback/${item.bvid}?p=${item.page}`,
+      item.provider === "direct"
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: item.source }),
+            signal: c.signal,
+          }
+        : { signal: c.signal },
+    )
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j.error);
@@ -117,7 +147,14 @@ export const Player = forwardRef(function Player(
       const el = video.current;
       el?.pause();
     };
-  }, [item.bvid, item.page, attempt]);
+  }, [item.bvid, item.page, item.source, item.provider, attempt]);
+  useEffect(() => {
+    if (video.current) {
+      video.current.playbackRate = rate;
+      video.current.defaultPlaybackRate = rate;
+      video.current.preservesPitch = true;
+    }
+  }, [rate, src]);
   useEffect(() => {
     volumeRef.current = volume;
     const el = video.current;
@@ -154,6 +191,8 @@ export const Player = forwardRef(function Player(
             );
           initial.current = 0;
           setBusy(false);
+          if (!item.duration && Number.isFinite(el.duration))
+            onProgress(el.currentTime, el.duration, false);
         }}
         onCanPlay={() => {
           setBusy(false);
@@ -189,7 +228,7 @@ export const Player = forwardRef(function Player(
         onError={() => {
           if (src) {
             setBusy(false);
-            setError("视频源暂时无法播放，请重试或打开 B 站");
+            setError("视频源暂时无法播放，请重试或打开原链接");
           }
         }}
         onClick={() =>
@@ -235,7 +274,7 @@ export const Player = forwardRef(function Player(
               rel="noreferrer"
             >
               <ArrowSquareOut size={16} />
-              B站播放
+              原站播放
             </a>
           </div>
         </div>

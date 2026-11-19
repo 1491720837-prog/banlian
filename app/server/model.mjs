@@ -58,10 +58,7 @@ export function validateState(s) {
       !item ||
       item.id !== id ||
       !KINDS.includes(item.kind) ||
-      !/^BV[0-9A-Za-z]{10}$/.test(item.bvid) ||
-      !Number.isInteger(item.page) ||
-      item.page < 1 ||
-      item.page > 1000 ||
+      !validSource(item) ||
       typeof item.title !== "string" ||
       item.title.length > 500 ||
       !Number.isFinite(item.updatedAt)
@@ -94,7 +91,8 @@ export function validateState(s) {
     if (
       !a ||
       !Number.isFinite(a.updatedAt) ||
-      (a.id !== null && !q.ids.includes(a.id))
+      (a.id !== null &&
+        (!q.ids.includes(a.id) || s.items[a.id]?.provider === "web"))
     )
       return false;
   }
@@ -103,6 +101,36 @@ export function validateState(s) {
 export function nextInQueue(state, kind, id) {
   const ids = state.queues[kind].ids;
   for (let i = ids.indexOf(id) + 1; i < ids.length; i++)
-    if (!state.progress[ids[i]]?.completed) return ids[i];
+    if (
+      !state.progress[ids[i]]?.completed &&
+      state.items[ids[i]]?.provider !== "web"
+    )
+      return ids[i];
   return null;
+}
+function validSource(item) {
+  if (!item.provider || item.provider === "bilibili")
+    return (
+      /^BV[0-9A-Za-z]{10}$/.test(item.bvid) &&
+      Number.isInteger(item.page) &&
+      item.page >= 1 &&
+      item.page <= 1000
+    );
+  if (
+    !["direct", "web"].includes(item.provider) ||
+    !/^[a-f0-9]{24}$/.test(item.sourceId)
+  )
+    return false;
+  try {
+    const url = new URL(item.source);
+    return (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      (item.provider === "web" || /\.(mp4|webm)$/i.test(url.pathname))
+    );
+  } catch {
+    return false;
+  }
 }

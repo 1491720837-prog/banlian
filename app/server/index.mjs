@@ -13,6 +13,7 @@ import {
   SourceError,
 } from "./bilibili.mjs";
 import { emptyState, mergeState, validateState } from "./model.mjs";
+import { resolveSource, publicUrl, requestPublic } from "./sources.mjs";
 
 export function createApp({
   dataDir = process.env.DATA_DIR || path.resolve("data"),
@@ -59,8 +60,50 @@ export function createApp({
   });
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
   app.post("/api/resolve", async (req, res) => {
-    const { _picture, ...v } = await getMetadata(req.body.url);
-    res.json(v);
+    res.json(await resolveSource(req.body.url));
+  });
+  app.post("/api/direct/playback", (req, res) => {
+    const url = publicUrl(req.body.url);
+    if (!/\.(mp4|webm)$/i.test(url.pathname))
+      throw new SourceError("请使用 MP4 或 WebM 视频直链");
+    res.json({ url: "/api/direct?url=" + encodeURIComponent(url.href) });
+  });
+  app.get("/api/direct", async (req, res) => {
+    const url = publicUrl(req.query.url);
+    if (!/\.(mp4|webm)$/i.test(url.pathname))
+      throw new SourceError("不支持这个视频格式");
+    const headers = {};
+    if (req.headers.range) {
+      if (!/^bytes=\d*-\d*$/.test(req.headers.range))
+        return res.status(416).end();
+      headers.Range = req.headers.range;
+    }
+    const c = new AbortController();
+    res.on("close", () => c.abort());
+    const upstream = await requestPublic(url.href, headers, c.signal);
+    if (
+      ![200, 206, 416].includes(upstream.statusCode) ||
+      (upstream.statusCode !== 416 &&
+        !/^(video\/(mp4|webm)|application\/octet-stream)/i.test(
+          upstream.headers["content-type"] || "",
+        ))
+    ) {
+      upstream.destroy();
+      throw new SourceError("视频源暂时不可播放");
+    }
+    res.status(upstream.statusCode);
+    for (const h of [
+      "content-type",
+      "content-length",
+      "content-range",
+      "accept-ranges",
+    ])
+      if (upstream.headers[h]) res.setHeader(h, upstream.headers[h]);
+    res.setHeader(
+      "Content-Type",
+      /\.webm$/i.test(url.pathname) ? "video/webm" : "video/mp4",
+    );
+    await pipeline(upstream, res);
   });
   app.get("/api/playback/:bvid", async (req, res) => {
     const v = await getMetadata({
@@ -204,12 +247,9 @@ export function createApp({
   );
   app.use((err, req, res, _next) => {
     if (res.headersSent) return res.end();
-    res
-      .status(err.status || 502)
-      .json({
-        error:
-          err instanceof SourceError ? err.message : "请求失败，请稍后重试",
-      });
+    res.status(err.status || 502).json({
+      error: err instanceof SourceError ? err.message : "请求失败，请稍后重试",
+    });
   });
   return app;
 }

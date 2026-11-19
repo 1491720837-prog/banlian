@@ -6,8 +6,6 @@ import {
   ArrowClockwise,
   Barbell,
   BookmarkSimple,
-  CaretDown,
-  CaretUp,
   Check,
   CloudCheck,
   CloudSlash,
@@ -22,10 +20,11 @@ import {
   SpeakerHigh,
   SpeakerSlash,
   SpinnerGap,
-  Trash,
   X,
 } from "@phosphor-icons/react";
 import { Player } from "./Player.jsx";
+import { Queue } from "./Queue.jsx";
+import { PipFrame } from "./PipFrame.jsx";
 import { formatTime, useSession } from "./session.js";
 
 const labels = { content: "内容", course: "课程" };
@@ -33,6 +32,8 @@ function usePrefs() {
   const defaults = {
     contentVolume: 0.8,
     courseVolume: 0.65,
+    contentRate: 1,
+    courseRate: 1,
     main: "content",
     pipSize: 0.32,
     x: 0.98,
@@ -81,10 +82,6 @@ function Brand() {
     </div>
   );
 }
-function Cover({ item, ...props }) {
-  return <img src={item.cover} alt="" draggable="false" {...props} />;
-}
-
 export function App() {
   const { state, stateRef, dispatch, syncKey, syncStatus, join, sync } =
     useSession();
@@ -147,6 +144,14 @@ export function App() {
     };
   }, [playing.content, playing.course]);
   const switchItem = (kind, id, shouldPlay = true) => {
+    if (stateRef.current.items[id]?.provider === "web") {
+      window.open(
+        stateRef.current.items[id].source,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
     controls.current[kind]?.save();
     setIntent((v) => ({ ...v, [kind]: shouldPlay }));
     if (stateRef.current.active[kind].id === id) {
@@ -208,44 +213,6 @@ export function App() {
     dispatch({ type: "remove", kind, id });
     notify("已从队列移除，观看进度仍保留");
   };
-  const movePip = (event) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
-    const bounds = stage.current.getBoundingClientRect(),
-      pip = handle.closest(".video-tile").getBoundingClientRect();
-    const startX = event.clientX,
-      startY = event.clientY,
-      left = pip.left - bounds.left,
-      top = pip.top - bounds.top;
-    const move = (e) =>
-      changePrefs({
-        x: Math.max(
-          0,
-          Math.min(
-            1,
-            (left + e.clientX - startX) / Math.max(1, bounds.width - pip.width),
-          ),
-        ),
-        y: Math.max(
-          0,
-          Math.min(
-            1,
-            (top + e.clientY - startY) /
-              Math.max(1, bounds.height - pip.height),
-          ),
-        ),
-      });
-    const up = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", up);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", up);
-  };
   const both = !!current.content && !!current.course,
     mainKind = both ? prefs.main : current.content ? "content" : "course";
   return (
@@ -277,8 +244,7 @@ export function App() {
       </header>
       <div className="workspace">
         <aside className="composer-panel">
-          <div className="eyebrow">边练，边发现</div>
-          <h1>{addKind === "content" ? "今晚想听什么" : "今天想练什么"}</h1>
+          <h1>我的队列</h1>
           <div className="segmented add-kind">
             {["content", "course"].map((k) => (
               <button
@@ -296,44 +262,17 @@ export function App() {
             ))}
           </div>
           <Composer kind={addKind} onAdd={add} notify={notify} />
-          {current.content && (
-            <button
-              className="continue-button"
-              onClick={() => {
-                setTab("play");
-                for (const k of ["content", "course"])
-                  if (current[k]) controls.current[k]?.play();
-              }}
-            >
-              <Play size={21} weight="fill" />
-              <span>
-                <strong>
-                  {state.progress[current.content.id]?.position
-                    ? `继续上次内容 ${formatTime(state.progress[current.content.id].position)}`
-                    : "开始今天的伴练"}
-                </strong>
-                <small>{current.content.title}</small>
-              </span>
-              <CaretDown size={16} className="rotate-left" />
-            </button>
-          )}
-          <div className="queue-shortcuts">
-            <button onClick={() => showQueue("content")}>
-              <ListBullets size={22} />
-              <span>内容队列</span>
-              <small>{state.queues.content.ids.length}</small>
-            </button>
-            <button onClick={() => showQueue("course")}>
-              <Barbell size={22} />
-              <span>课程队列</span>
-              <small>{state.queues.course.ids.length}</small>
-            </button>
+          <div className="queue-heading">
+            <h2>{labels[addKind]}队列</h2>
+            <span>{state.queues[addKind].ids.length} 条</span>
           </div>
-          <p className="composer-note">
-            课程原声完整保留
-            <br />
-            教练的动作提醒与呼吸指导，一句不漏。
-          </p>
+          <Queue
+            kind={addKind}
+            state={state}
+            onSelect={switchItem}
+            onRemove={remove}
+            onReorder={(kind, ids) => dispatch({ type: "reorder", kind, ids })}
+          />
         </aside>
         <section
           className={`player-panel ${queueOpen ? "queue-is-open" : ""}`}
@@ -375,26 +314,20 @@ export function App() {
             {["content", "course"].map(
               (kind) =>
                 current[kind] && (
-                  <div
+                  <PipFrame
                     key={kind}
-                    data-kind={kind}
-                    className={`video-tile ${mainKind === kind ? "main-video" : "pip-video"}`}
-                    style={
-                      mainKind === kind
-                        ? undefined
-                        : {
-                            width: `${prefs.pipSize * 100}%`,
-                            left: `${prefs.x * (1 - prefs.pipSize) * 100}%`,
-                            top: `${prefs.y * Math.max(0, 1 - prefs.pipSize * 1.2) * 100}%`,
-                          }
-                    }
+                    kind={kind}
+                    active={mainKind !== kind}
+                    stageRef={stage}
+                    prefs={prefs}
+                    onChange={changePrefs}
                   >
                     {mainKind !== kind && (
                       <div className="pip-toolbar">
                         <button
                           className="drag-handle"
                           aria-label="拖动小窗"
-                          onPointerDown={movePip}
+                          data-pip-move
                         >
                           <DotsSix size={20} />
                         </button>
@@ -433,6 +366,7 @@ export function App() {
                       item={current[kind]}
                       progress={state.progress[current[kind].id]}
                       volume={prefs[`${kind}Volume`]}
+                      rate={prefs[`${kind}Rate`]}
                       autoPlay={intent[kind]}
                       onProgress={(position, duration, completed) =>
                         dispatch({
@@ -452,7 +386,7 @@ export function App() {
                         )
                       }
                     />
-                  </div>
+                  </PipFrame>
                 ),
             )}
             {!current.content && !current.course && (
@@ -510,6 +444,8 @@ export function App() {
                 progress={current[kind] && state.progress[current[kind].id]}
                 playing={playing[kind]}
                 volume={prefs[`${kind}Volume`]}
+                rate={prefs[`${kind}Rate`]}
+                onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
                 onVolume={(value) => changePrefs({ [`${kind}Volume`]: value })}
                 onToggle={() => controls.current[kind]?.toggle()}
                 onSeek={(value) => controls.current[kind]?.seek(value)}
@@ -549,8 +485,8 @@ export function App() {
                 state={state}
                 onSelect={switchItem}
                 onRemove={remove}
-                onMove={(kind, id, direction) =>
-                  dispatch({ type: "move", kind, id, direction })
+                onReorder={(kind, ids) =>
+                  dispatch({ type: "reorder", kind, ids })
                 }
               />
               <button
@@ -624,19 +560,17 @@ export function App() {
 
 function Composer({ kind, onAdd, notify }) {
   const [input, setInput] = useState(""),
-    [preview, setPreview] = useState(null),
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
   const controller = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const parse = async (e) => {
-    e?.preventDefault();
+  const add = async (e) => {
+    e.preventDefault();
     controller.current?.abort();
     const c = new AbortController();
     controller.current = c;
     setLoading(true);
     setError("");
-    setPreview(null);
     try {
       const r = await fetch("/api/resolve", {
         method: "POST",
@@ -646,127 +580,72 @@ function Composer({ kind, onAdd, notify }) {
       });
       const value = await r.json();
       if (!r.ok) throw new Error(value.error || "链接识别失败");
-      setPreview(value);
+      onAdd(value, kind, false);
+      setInput("");
+      if (value.provider === "web")
+        notify("网页链接已保存，点击条目在原站打开");
     } catch (e) {
       if (e.name !== "AbortError")
-        setError(e.message || "无法连接，请稍后重试");
+        setError(e.message || "添加失败，请稍后重试");
     } finally {
       if (!c.signal.aborted) setLoading(false);
     }
   };
   return (
-    <div className="composer">
-      <form onSubmit={parse}>
-        <label htmlFor="video-link">
-          <LinkSimple size={21} />
-          粘贴B站分享链接
-        </label>
-        <div className="link-field">
-          <input
-            id="video-link"
-            value={input}
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            spellCheck="false"
-            placeholder="视频链接、b23 短链或 BV 号"
-            onChange={(e) => {
+    <form className="composer" onSubmit={add}>
+      <label htmlFor="video-link">
+        <LinkSimple size={20} />
+        粘贴视频链接
+      </label>
+      <div className="link-field">
+        <input
+          id="video-link"
+          value={input}
+          type="text"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck="false"
+          placeholder="B站、MP4 / WebM 直链或网页链接"
+          onChange={(e) => {
+            controller.current?.abort();
+            setLoading(false);
+            setInput(e.target.value);
+            setError("");
+          }}
+        />
+        {input && (
+          <IconButton
+            type="button"
+            label="清空链接"
+            onClick={() => {
               controller.current?.abort();
               setLoading(false);
-              setInput(e.target.value);
-              setPreview(null);
+              setInput("");
               setError("");
             }}
-          />
-          {input && (
-            <IconButton
-              label="清空链接"
-              onClick={() => {
-                controller.current?.abort();
-                setLoading(false);
-                setInput("");
-                setPreview(null);
-                setError("");
-              }}
-              type="button"
-            >
-              <X size={16} />
-            </IconButton>
-          )}
-        </div>
-        <button
-          className="parse-button"
-          type="submit"
-          disabled={!input.trim() || loading}
-        >
-          {loading ? (
-            <SpinnerGap className="spin" size={17} />
-          ) : (
-            <LinkSimple size={17} />
-          )}
-          {loading ? "正在识别视频" : "识别链接"}
-        </button>
-      </form>
+          >
+            <X size={16} />
+          </IconButton>
+        )}
+      </div>
+      <button
+        type="submit"
+        className="primary-button add-link-button"
+        disabled={!input.trim() || loading}
+      >
+        {loading ? (
+          <SpinnerGap className="spin" size={18} />
+        ) : (
+          <Plus size={18} />
+        )}{" "}
+        {loading ? "正在添加" : `加入${labels[kind]}队列`}
+      </button>
       {error && (
         <p className="field-error" role="alert">
           {error}
         </p>
       )}
-      {preview ? (
-        <div className="parsed-preview">
-          <Cover item={preview} />
-          <h2>{preview.title}</h2>
-          <p>
-            {preview.author} · {formatTime(preview.duration)}
-          </p>
-          <button
-            className="primary-button"
-            onClick={() => {
-              onAdd(preview, kind, false);
-              setPreview(null);
-              setInput("");
-            }}
-          >
-            <Plus size={20} />
-            加入{labels[kind]}队列
-          </button>
-          <button
-            className="secondary-button"
-            onClick={() => {
-              onAdd(preview, kind, true);
-              setPreview(null);
-              setInput("");
-            }}
-          >
-            <Play size={17} weight="fill" />
-            加入并立即切换
-          </button>
-        </div>
-      ) : (
-        <div className="composer-placeholder">
-          <img
-            src="/covers/BV1GQgg6yEy5.jpg"
-            alt="对话曹原：AI for Science 视频封面"
-          />
-          <h2>好内容，和身体一起充电</h2>
-          <p>
-            粘贴链接后预览，再加入队列。
-            <br />
-            课程和学习内容，都可以随时更换。
-          </p>
-          <button
-            className="text-button"
-            onClick={() => {
-              setInput("https://www.bilibili.com/video/BV1GQgg6yEy5/");
-              setError("");
-              notify("已填入测试播客，点击“识别链接”即可添加");
-            }}
-          >
-            试试这期 AI 视频播客
-          </button>
-        </div>
-      )}
-    </div>
+    </form>
   );
 }
 function Track({
@@ -775,6 +654,8 @@ function Track({
   progress,
   playing,
   volume,
+  rate,
+  onRate,
   onVolume,
   onToggle,
   onSeek,
@@ -822,6 +703,18 @@ function Track({
           }}
         />
       </div>
+      <select
+        className="rate-select"
+        aria-label={`${labels[kind]}播放倍速`}
+        value={rate}
+        onChange={(e) => onRate(Number(e.target.value))}
+      >
+        {[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((n) => (
+          <option key={n} value={n}>
+            {n}×
+          </option>
+        ))}
+      </select>
       <div className="volume-control">
         <IconButton
           label={`${volume ? "静音" : "恢复"}${labels[kind]}`}
@@ -843,73 +736,6 @@ function Track({
         <ArrowsLeftRight size={20} />
         <span>换{labels[kind]}</span>
       </button>
-    </div>
-  );
-}
-function Queue({ kind, state, onSelect, onRemove, onMove }) {
-  const ids = state.queues[kind].ids;
-  return (
-    <div className="queue-list">
-      {ids.length ? (
-        ids.map((id, index) => {
-          const item = state.items[id],
-            p = state.progress[id],
-            active = state.active[kind].id === id;
-          return (
-            <div key={id} className={`queue-item ${active ? "current" : ""}`}>
-              <button
-                className="queue-item-main"
-                onClick={() => onSelect(kind, id)}
-              >
-                <Cover item={item} />
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>
-                    {p?.completed
-                      ? "已完成 · 可重播"
-                      : p?.position
-                        ? `已${kind === "content" ? "听" : "练"} ${formatTime(p.position)} / ${formatTime(p.duration)}`
-                        : formatTime(item.duration)}
-                  </small>
-                </span>
-                {active ? (
-                  <SpeakerHigh size={17} className="amber" />
-                ) : (
-                  <Play weight="fill" size={16} />
-                )}
-              </button>
-              <div className="queue-item-actions">
-                <IconButton
-                  label={`上移${item.title}`}
-                  disabled={index === 0}
-                  onClick={() => onMove(kind, id, -1)}
-                >
-                  <CaretUp size={16} />
-                </IconButton>
-                <IconButton
-                  label={`下移${item.title}`}
-                  disabled={index === ids.length - 1}
-                  onClick={() => onMove(kind, id, 1)}
-                >
-                  <CaretDown size={16} />
-                </IconButton>
-                <IconButton
-                  label={`移除${item.title}`}
-                  onClick={() => onRemove(kind, id)}
-                >
-                  <Trash size={16} />
-                </IconButton>
-              </div>
-            </div>
-          );
-        })
-      ) : (
-        <div className="queue-empty">
-          <ListBullets size={30} />
-          <p>这里还没有{labels[kind]}</p>
-          <small>添加一条视频，就可以接着播放。</small>
-        </div>
-      )}
     </div>
   );
 }

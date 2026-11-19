@@ -2,6 +2,14 @@
 
 ## Product decisions
 
+### v0.2.0 user amendments
+
+- The add screen must be queue-first: link field plus two queue tabs, then covers/titles, drag sorting and small resume chips. No marketing copy, large placeholder cover or separate continue card.
+- Both queues resume their own saved position by default. Reordering must preserve selections and bookmarks.
+- Support touch pinch/move and free corner resize on the inset. Keep independent playback speed for each track (0.5/0.75/1/1.25/1.5/2/3).
+- Clearly distinguish playable media sources from web bookmarks. MangoTV web links currently open at the original site; do not imply dual-play support or fabricate progress.
+- The user explicitly requires each completed change to be committed and pushed to their private GitHub repository. Maintain CHANGELOG.md, semantic version and Git tags; do not rewrite history or commit sync keys.
+
 - The user selected `docs/design-reference.png`: dark graphite surfaces, warm amber actions, large learning video and a movable exercise inset.
 - This is now a functional personal application for Android phones and iPad. Preserve two independent queues and real media positions; never estimate watched time from elapsed wall time.
 - Keep all original exercise audio. Do not introduce countdown extraction or synthesized replacement prompts.
