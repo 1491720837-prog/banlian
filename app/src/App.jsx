@@ -31,6 +31,11 @@ import {
 import { Player } from "./Player.jsx";
 import { Queue } from "./Queue.jsx";
 import { PipFrame } from "./PipFrame.jsx";
+import {
+  removeCourseFile,
+  saveCourseFile,
+  useCourseFile,
+} from "./useCourseFile.js";
 import { useImmersive } from "./useImmersive.js";
 import { formatTime, useSession } from "./session.js";
 
@@ -112,7 +117,9 @@ export function App() {
   const controls = useRef({}),
     stage = useRef(null),
     playerPanel = useRef(null),
-    messageTimer = useRef(null);
+    messageTimer = useRef(null),
+    courseFileInput = useRef(null),
+    fileTarget = useRef(null);
   const immersive = useImmersive(playerPanel, tab === "play");
   const { fullscreen, controlsVisible } = immersive;
   const current = Object.fromEntries(
@@ -121,6 +128,11 @@ export function App() {
       state.items[state.active[k].id] || null,
     ]),
   );
+  const fileCourseId = isBilibili(current.course) ? current.course.id : null;
+  const courseFile = useCourseFile(fileCourseId);
+  const isEmbedded = (kind) =>
+    isBilibili(current[kind]) && (kind !== "course" || !courseFile.url);
+
   const notify = (text) => {
     setMessage(text);
     clearTimeout(messageTimer.current);
@@ -181,7 +193,7 @@ export function App() {
   const toggleAll = () => {
     const pause = Object.values(playing).some(Boolean);
     for (const k of ["content", "course"])
-      if (current[k] && !isBilibili(current[k])) {
+      if (current[k] && !isEmbedded(k)) {
         if (pause) controls.current[k]?.pause();
         else controls.current[k]?.play();
       }
@@ -197,6 +209,47 @@ export function App() {
     if (now) setTab("play");
     notify(`已加入${labels[kind]}队列${now ? "，准备播放" : ""}`);
   };
+  const chooseCourseFile = () => {
+    fileTarget.current = fileCourseId;
+    courseFileInput.current?.click();
+  };
+  const attachCourseFile = async (event) => {
+    const file = event.target.files?.[0];
+    const id = fileTarget.current;
+    event.target.value = "";
+    if (!file || !id) return;
+    if (!/\.mp4$/i.test(file.name) || !file.size) {
+      notify("请选择可播放的 MP4 视频文件");
+      return;
+    }
+    try {
+      await saveCourseFile(id, file);
+      if (stateRef.current.active.course.id === id) {
+        setIntent((previous) => ({ ...previous, course: false }));
+        courseFile.refresh();
+      }
+      notify("训练文件已保存在本机");
+    } catch {
+      notify("保存失败，请检查浏览器存储空间");
+    }
+  };
+  const restoreCourseEmbed = async () => {
+    const id = fileCourseId;
+    if (!id) return;
+    try {
+      await removeCourseFile(id);
+      if (stateRef.current.active.course.id === id) {
+        controls.current.course?.pause();
+        setPlaying((previous) => ({ ...previous, course: false }));
+        setIntent((previous) => ({ ...previous, course: false }));
+        courseFile.refresh();
+      }
+      notify("已恢复 B 站课程");
+    } catch {
+      notify("暂时无法移除本机文件");
+    }
+  };
+
   const openSpeedAlternative = async (original) => {
     setLoadingAlternative(true);
     try {
@@ -241,9 +294,9 @@ export function App() {
     dispatch({ type: "remove", kind, id });
     notify("已从队列移除，观看进度仍保留");
   };
-  const hasEmbed = Object.values(current).some(isBilibili);
-  const hasNative = Object.values(current).some(
-    (item) => item && !isBilibili(item),
+  const hasEmbed = ["content", "course"].some(isEmbedded);
+  const hasNative = ["content", "course"].some(
+    (kind) => current[kind] && !isEmbedded(kind),
   );
   const both = !!current.content && !!current.course,
     mainKind = both ? prefs.main : current.content ? "content" : "course";
@@ -384,6 +437,14 @@ export function App() {
               </IconButton>
             </div>
           </div>
+          <input
+            ref={courseFileInput}
+            type="file"
+            accept="video/mp4,.mp4"
+            hidden
+            aria-label="选择本机训练视频文件"
+            onChange={attachCourseFile}
+          />
           <div
             className={`stage ${both ? "has-pip" : "single-video"}`}
             ref={stage}
@@ -417,7 +478,7 @@ export function App() {
                       )}
                       <VideoVolume
                         kind={kind}
-                        embedded={isBilibili(current[kind])}
+                        embedded={isEmbedded(kind)}
                         startMuted={prefs[`${kind}StartMuted`]}
                         onStartMuted={(value) =>
                           changePrefs({ [`${kind}StartMuted`]: value })
@@ -436,7 +497,9 @@ export function App() {
                         </button>
                       )}
                     </div>
-                    {isBilibili(current[kind]) ? (
+                    {kind === "course" && courseFile.loading ? (
+                      <div className="video-surface" />
+                    ) : isEmbedded(kind) ? (
                       <BilibiliPlayer
                         key={current[kind].id}
                         ref={(api) => {
@@ -449,12 +512,13 @@ export function App() {
                       />
                     ) : (
                       <Player
-                        key={current[kind].id}
+                        key={`${current[kind].id}:${kind === "course" ? courseFile.url || "" : ""}`}
                         ref={(api) => {
                           controls.current[kind] = api;
                         }}
                         item={current[kind]}
                         progress={state.progress[current[kind].id]}
+                        localSrc={kind === "course" ? courseFile.url : null}
                         volume={prefs[`${kind}Volume`]}
                         rate={prefs[`${kind}Rate`]}
                         autoPlay={intent[kind]}
@@ -542,7 +606,7 @@ export function App() {
               </button>
             </div>
             {["content", "course"].map((kind) =>
-              isBilibili(current[kind]) ? (
+              isEmbedded(kind) ? (
                 <EmbedTrack
                   key={kind}
                   kind={kind}
@@ -557,6 +621,9 @@ export function App() {
                       : undefined
                   }
                   loadingAlternative={loadingAlternative}
+                  onChooseFile={
+                    kind === "course" ? chooseCourseFile : undefined
+                  }
                   onBookmark={() => setBookmark(current[kind])}
                   onQueue={() => showQueue(kind)}
                 />
@@ -572,6 +639,11 @@ export function App() {
                   onToggle={() => controls.current[kind]?.toggle()}
                   onSeek={(value) => controls.current[kind]?.seek(value)}
                   onQueue={() => showQueue(kind)}
+                  onRestoreEmbed={
+                    kind === "course" && courseFile.url
+                      ? restoreCourseEmbed
+                      : undefined
+                  }
                 />
               ),
             )}
@@ -579,7 +651,7 @@ export function App() {
               <BookmarkSimple size={15} />
               <span>
                 {hasEmbed
-                  ? "B 站进度需手动记录，起播设置只在下次打开视频时生效"
+                  ? "B 站嵌入需要手动记进度，音量由 B 站播放器管理"
                   : "切换时保留另一边的进度 · 队列播完后，另一边继续"}
               </span>
             </div>
@@ -889,7 +961,7 @@ function VideoVolume({
         >
           {embedded ? (
             <>
-              <p>只在下次打开视频时生效，不会打断当前播放。</p>
+              <p>B 站嵌入无法实时调音量。起播静音是否生效由 B 站播放器决定。</p>
               {[false, true].map((audible) => (
                 <button
                   key={String(audible)}
@@ -943,6 +1015,7 @@ function EmbedTrack({
   onQueue,
   onSpeedAlternative,
   loadingAlternative,
+  onChooseFile,
 }) {
   const position = progress?.completed ? 0 : progress?.position || 0;
   return (
@@ -960,6 +1033,15 @@ function EmbedTrack({
           onClick={onSpeedAlternative}
         >
           {loadingAlternative ? "正在读取" : "使用可倍速版"}
+        </button>
+      )}
+      {onChooseFile && (
+        <button
+          className="small-button"
+          onClick={onChooseFile}
+          title="选择本机同一节课的 MP4，继续原进度"
+        >
+          使用本机训练视频
         </button>
       )}
       <div className="embed-track-actions">
@@ -987,6 +1069,7 @@ function Track({
   onToggle,
   onSeek,
   onQueue,
+  onRestoreEmbed,
 }) {
   const duration = progress?.duration || item?.duration || 0,
     position = progress?.position || 0;
@@ -1042,6 +1125,11 @@ function Track({
           </option>
         ))}
       </select>
+      {onRestoreEmbed && (
+        <button className="small-button" onClick={onRestoreEmbed}>
+          恢复 B 站
+        </button>
+      )}
       <button className="switch-button" onClick={onQueue}>
         <ArrowsLeftRight size={20} />
         <span>换{labels[kind]}</span>

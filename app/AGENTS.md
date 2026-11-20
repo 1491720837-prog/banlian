@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.3.8: Allow a user-selected MP4 for the current Bilibili course. Store it in browser IndexedDB keyed to the course, use the native slider, and never upload its bytes. The linked Bilibili item and bookmark remain in sync; other devices need their own copy. Do not present embedded start mute as a reliable live volume control.
+
 - v0.3.7: Report which user-requested capabilities work, which are limited and why the chosen approach has those limits before presenting instructions. Bilibili sound preferences apply only the next time a video is opened and must never restart current playback. The verified publisher MP4 for BV1GQgg6yEy5 is a separate queue item that supports direct playback control.
 
 - v0.3.5: Keep the inset drag and resize handles directly available in fullscreen when the timelines auto-hide. Put each controllable track’s volume adjustment over its own video; for official Bilibili embeds show instructions for the embedded controls.

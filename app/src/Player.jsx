@@ -42,6 +42,7 @@ function audio(video, volume) {
 export const Player = forwardRef(function Player(
   {
     item,
+    localSrc,
     progress,
     volume,
     rate = 1,
@@ -113,6 +114,12 @@ export const Player = forwardRef(function Player(
     const c = new AbortController();
     let disposed = false;
     setBusy(true);
+    if (localSrc) {
+      setStreamType("file");
+      setSrc(localSrc);
+      setError("");
+      return () => c.abort();
+    }
     fetch(
       item.provider === "direct"
         ? "/api/direct/playback"
@@ -152,7 +159,15 @@ export const Player = forwardRef(function Player(
       const el = video.current;
       el?.pause();
     };
-  }, [item.bvid, item.page, item.videoId, item.source, item.provider, attempt]);
+  }, [
+    item.bvid,
+    item.page,
+    item.videoId,
+    item.source,
+    item.provider,
+    localSrc,
+    attempt,
+  ]);
   useEffect(() => {
     if (!src || streamType !== "hls") return;
     const el = video.current;
