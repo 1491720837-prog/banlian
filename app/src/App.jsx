@@ -22,6 +22,12 @@ import {
   SpinnerGap,
   X,
 } from "@phosphor-icons/react";
+import {
+  BilibiliPlayer,
+  BookmarkDialog,
+  isBilibili,
+  isBilibiliLink,
+} from "./BilibiliPlayer.jsx";
 import { Player } from "./Player.jsx";
 import { Queue } from "./Queue.jsx";
 import { PipFrame } from "./PipFrame.jsx";
@@ -97,6 +103,7 @@ export function App() {
   const [playing, setPlaying] = useState({ content: false, course: false }),
     [intent, setIntent] = useState({ content: false, course: false });
   const [message, setMessage] = useState("");
+  const [bookmark, setBookmark] = useState(null);
   const controls = useRef({}),
     stage = useRef(null),
     playerPanel = useRef(null),
@@ -169,7 +176,7 @@ export function App() {
   const toggleAll = () => {
     const pause = Object.values(playing).some(Boolean);
     for (const k of ["content", "course"])
-      if (current[k]) {
+      if (current[k] && !isBilibili(current[k])) {
         if (pause) controls.current[k]?.pause();
         else controls.current[k]?.play();
       }
@@ -201,6 +208,10 @@ export function App() {
     dispatch({ type: "remove", kind, id });
     notify("已从队列移除，观看进度仍保留");
   };
+  const hasEmbed = Object.values(current).some(isBilibili);
+  const hasNative = Object.values(current).some(
+    (item) => item && !isBilibili(item),
+  );
   const both = !!current.content && !!current.course,
     mainKind = both ? prefs.main : current.content ? "content" : "course";
   return (
@@ -287,6 +298,14 @@ export function App() {
               immersive.reveal();
           }}
         >
+          {hasEmbed && fullscreen && !controlsVisible && !queueOpen && (
+            <button
+              className="quiet-button embed-reveal"
+              onClick={() => immersive.reveal()}
+            >
+              伴练控制
+            </button>
+          )}
           <div
             className="player-toolbar"
             inert={
@@ -372,35 +391,47 @@ export function App() {
                         </button>
                       </div>
                     )}
-                    <Player
-                      key={current[kind].id}
-                      ref={(api) => {
-                        controls.current[kind] = api;
-                      }}
-                      item={current[kind]}
-                      progress={state.progress[current[kind].id]}
-                      volume={prefs[`${kind}Volume`]}
-                      rate={prefs[`${kind}Rate`]}
-                      autoPlay={intent[kind]}
-                      onSurfaceTap={fullscreen ? immersive.reveal : undefined}
-                      onProgress={(position, duration, completed) =>
-                        dispatch({
-                          type: "progress",
-                          id: current[kind].id,
-                          position,
-                          duration,
-                          completed,
-                        })
-                      }
-                      onEnded={(duration) =>
-                        ended(kind, current[kind].id, duration)
-                      }
-                      onPlaying={(value) =>
-                        setPlaying((p) =>
-                          p[kind] === value ? p : { ...p, [kind]: value },
-                        )
-                      }
-                    />
+                    {isBilibili(current[kind]) ? (
+                      <BilibiliPlayer
+                        key={current[kind].id}
+                        ref={(api) => {
+                          controls.current[kind] = api;
+                        }}
+                        item={current[kind]}
+                        progress={state.progress[current[kind].id]}
+                        autoPlay={intent[kind]}
+                      />
+                    ) : (
+                      <Player
+                        key={current[kind].id}
+                        ref={(api) => {
+                          controls.current[kind] = api;
+                        }}
+                        item={current[kind]}
+                        progress={state.progress[current[kind].id]}
+                        volume={prefs[`${kind}Volume`]}
+                        rate={prefs[`${kind}Rate`]}
+                        autoPlay={intent[kind]}
+                        onSurfaceTap={fullscreen ? immersive.reveal : undefined}
+                        onProgress={(position, duration, completed) =>
+                          dispatch({
+                            type: "progress",
+                            id: current[kind].id,
+                            position,
+                            duration,
+                            completed,
+                          })
+                        }
+                        onEnded={(duration) =>
+                          ended(kind, current[kind].id, duration)
+                        }
+                        onPlaying={(value) =>
+                          setPlaying((p) =>
+                            p[kind] === value ? p : { ...p, [kind]: value },
+                          )
+                        }
+                      />
+                    )}
                   </PipFrame>
                 ),
             )}
@@ -432,14 +463,22 @@ export function App() {
               <button
                 className="quiet-button"
                 onClick={toggleAll}
-                disabled={!current.content && !current.course}
+                disabled={!hasNative}
               >
                 {Object.values(playing).some(Boolean) ? (
                   <Pause weight="fill" size={17} />
                 ) : (
                   <Play weight="fill" size={17} />
                 )}
-                {Object.values(playing).some(Boolean) ? "一起暂停" : "一起播放"}
+                {hasEmbed
+                  ? hasNative
+                    ? Object.values(playing).some(Boolean)
+                      ? "暂停非 B 站视频"
+                      : "播放非 B 站视频"
+                    : "请在 B 站画面内播放"
+                  : Object.values(playing).some(Boolean)
+                    ? "一起暂停"
+                    : "一起播放"}
               </button>
               <button
                 className={`quiet-button ${queueOpen ? "amber" : ""}`}
@@ -456,26 +495,43 @@ export function App() {
                 </span>
               </button>
             </div>
-            {["content", "course"].map((kind) => (
-              <Track
-                key={kind}
-                kind={kind}
-                item={current[kind]}
-                progress={current[kind] && state.progress[current[kind].id]}
-                playing={playing[kind]}
-                volume={prefs[`${kind}Volume`]}
-                rate={prefs[`${kind}Rate`]}
-                onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
-                onVolume={(value) => changePrefs({ [`${kind}Volume`]: value })}
-                onToggle={() => controls.current[kind]?.toggle()}
-                onSeek={(value) => controls.current[kind]?.seek(value)}
-                onQueue={() => showQueue(kind)}
-              />
-            ))}
+            {["content", "course"].map((kind) =>
+              isBilibili(current[kind]) ? (
+                <EmbedTrack
+                  key={kind}
+                  kind={kind}
+                  item={current[kind]}
+                  progress={state.progress[current[kind].id]}
+                  onContinue={() => controls.current[kind]?.play()}
+                  onBookmark={() => setBookmark(current[kind])}
+                  onQueue={() => showQueue(kind)}
+                />
+              ) : (
+                <Track
+                  key={kind}
+                  kind={kind}
+                  item={current[kind]}
+                  progress={current[kind] && state.progress[current[kind].id]}
+                  playing={playing[kind]}
+                  volume={prefs[`${kind}Volume`]}
+                  rate={prefs[`${kind}Rate`]}
+                  onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
+                  onVolume={(value) =>
+                    changePrefs({ [`${kind}Volume`]: value })
+                  }
+                  onToggle={() => controls.current[kind]?.toggle()}
+                  onSeek={(value) => controls.current[kind]?.seek(value)}
+                  onQueue={() => showQueue(kind)}
+                />
+              ),
+            )}
             <div className="player-footnote">
               <BookmarkSimple size={15} />
-              <span>切换时保留另一边的进度 · 队列播完后，另一边继续</span>
-              <span className="quality-note">B站公开源 · 自动可用画质</span>
+              <span>
+                {hasEmbed
+                  ? "B 站的暂停、倍速和音量在画面内操作，进度需手动记录"
+                  : "切换时保留另一边的进度 · 队列播完后，另一边继续"}
+              </span>
             </div>
           </div>
           {queueOpen && (
@@ -575,6 +631,30 @@ export function App() {
           onRefresh={() => sync(true)}
         />
       )}
+      {bookmark && (
+        <BookmarkDialog
+          key={bookmark.id}
+          item={bookmark}
+          progress={state.progress[bookmark.id]}
+          onClose={() => setBookmark(null)}
+          onSave={(position) => {
+            dispatch({
+              type: "progress",
+              id: bookmark.id,
+              position,
+              completed: false,
+              duration:
+                stateRef.current.progress[bookmark.id]?.duration ||
+                bookmark.duration,
+            });
+            setBookmark(null);
+            notify(
+              `已保存${labels[bookmark.kind]}进度 ${formatTime(position)}`,
+            );
+            void sync();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -599,10 +679,14 @@ function Composer({ kind, onAdd, notify }) {
     setLoading(true);
     setError("");
     try {
-      const r = await fetch("/api/resolve", {
+      const url = program ? episode : input.trim();
+      const endpoint = isBilibiliLink(url)
+        ? "/api/bilibili/embed"
+        : "/api/resolve";
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: program ? episode : input.trim() }),
+        body: JSON.stringify({ url }),
         signal: c.signal,
       });
       const value = await r.json();
@@ -709,6 +793,31 @@ function Composer({ kind, onAdd, notify }) {
         </p>
       )}
     </form>
+  );
+}
+function EmbedTrack({ kind, item, progress, onContinue, onBookmark, onQueue }) {
+  const position = progress?.completed ? 0 : progress?.position || 0;
+  return (
+    <div className="track-row embed-track">
+      <div className="track-caption">
+        <strong>{labels[kind]}</strong>
+        <span className="track-title" title={item.title}>
+          {item.title}
+        </span>
+      </div>
+      <div className="embed-track-actions">
+        <button className="small-button" onClick={onContinue}>
+          <Play size={15} weight="fill" />{" "}
+          {position ? `继续 ${formatTime(position)}` : "播放"}
+        </button>
+        <button className="small-button" onClick={onBookmark}>
+          <BookmarkSimple size={16} /> 记进度
+        </button>
+        <button className="switch-button" onClick={onQueue}>
+          <ArrowsLeftRight size={18} /> 换{labels[kind]}
+        </button>
+      </div>
+    </div>
   );
 }
 function Track({

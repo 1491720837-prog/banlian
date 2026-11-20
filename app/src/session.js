@@ -64,6 +64,16 @@ export function reduceSession(s, action) {
         : `${action.kind}:${action.item.bvid}:${action.item.page}`,
       updatedAt: t,
     };
+    const previous = s.items[item.id];
+    if (item.bvid && !item.duration && previous) {
+      // Adding the same link should not discard metadata already in the queue.
+      Object.assign(item, {
+        title: previous.title,
+        duration: previous.duration,
+        cover: previous.cover,
+        author: previous.author,
+      });
+    }
     const ids = s.queues[action.kind].ids;
     return {
       ...s,

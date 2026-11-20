@@ -6,7 +6,7 @@
 
 - The user authorized Feishu Miaoda cloud deployment. Sites now relays media to the authenticated Miaoda backend; the main URL, private access, and R2 sync remain in Sites. Never require the development computer for production.
 - Both cloud environments still receive Bilibili HTTP 412. Mango manifests and byte ranges passed on Miaoda, but this does not prove continuous Android/iPad dual playback. Preserve this limitation in release notes.
-- The user has asked what official Bilibili embedding means, and has not selected that alternative. Do not replace full progress tracking with an iframe without their decision; its documented start-time parameter does not provide ongoing position tracking or unified controls.
+- v0.3.4: The user selected official Bilibili embedding. Save user-entered bookmark seconds via existing progress sync, and pass them as the documented initial time when resuming. Never estimate a Bilibili playhead from elapsed time. Keep Mango and direct media on the existing native player.
 
 ### v0.3.2 user amendments
 

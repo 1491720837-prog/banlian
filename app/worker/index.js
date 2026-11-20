@@ -2,6 +2,7 @@ import { isMediaRoute, forwardMedia } from "./relay.js";
 import { probeBilibili } from "./diagnostics.js";
 import {
   getMetadata,
+  resolveEmbed,
   getStream,
   invalidateStream,
   HEADERS,
@@ -102,7 +103,7 @@ async function api(request, env) {
       ok: true,
       runtime: "cloud",
       storage: !!env.BUCKET,
-      version: "0.3.3",
+      version: "0.3.4",
       mediaBackend: env.MEDIA_BACKEND_MODE || "builtin",
     });
   if (p === "/api/sync" && ["GET", "PUT"].includes(method)) {
@@ -118,6 +119,8 @@ async function api(request, env) {
       return json({ error: "同步数据格式不正确" }, 400);
     return json(await saveRoom(env.BUCKET, filename, state));
   }
+  if (p === "/api/bilibili/embed" && method === "POST")
+    return json(await resolveEmbed((await body(request)).url));
   if (env.MEDIA_BACKEND_URL && isMediaRoute(p))
     return forwardMedia(request, env);
   if (p === "/api/resolve" && method === "POST")

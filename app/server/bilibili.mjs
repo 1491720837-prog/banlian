@@ -209,6 +209,22 @@ export async function expandInput(input) {
   }
   throw new SourceError("短链接解析失败，请在 B 站复制视频的完整链接");
 }
+// The official iframe only needs a BV number and part. Full links never call
+// the Bilibili metadata API, which may be unavailable from the hosting region.
+export async function resolveEmbed(input) {
+  if (typeof input !== "string" || input.length > 4096)
+    throw new SourceError("请粘贴 B 站视频链接或 BV 号");
+  const { bvid, page } = await expandInput(input);
+  return {
+    provider: "bilibili",
+    bvid,
+    page,
+    title: `B 站 · ${bvid}${page > 1 ? ` · P${page}` : ""}`,
+    duration: 0,
+    source: `https://www.bilibili.com/video/${bvid}/?p=${page}`,
+  };
+}
+
 const metadata = new Map();
 export async function getMetadata(input) {
   const { bvid, page } =

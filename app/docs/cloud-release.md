@@ -54,3 +54,9 @@ Sites 运行配置已更新至第 2 版，新增秘密 MEDIA_BACKEND_MODE、MEDI
 - 版本：appgprj_6b0009cd0bf48191b3e1dbe373a11883~appgver_cc04a51d69b88191985f7c1c68cc7efd。
 - 妙搭运行：https://xrbpyp9khg.feishuapp.com/app/app_17jdxp65jz2。
 - 妙搭管理：https://miaoda.feishu.cn/app/app_17jdxp65jz2。
+
+## v0.3.4 B 站官方嵌入
+
+2026-11-20 19:47（北京时间），原址发布成功。Sites 部署 appgdep_6b003368e4548191a1f24e56ea21e3cd，源码镜像 c0b3cc7a7349857796010351dfdb684b91d4c1a5，环境变量版本 2。
+
+构建与 30 项检查通过。桌面浏览器验证手机尺寸添加完整链接、两路书签输入校验、刷新后传入不同起播秒数、切换课程保留内容播放器，以及全屏下打开书签弹窗。安卓和 iPad 真机的持续双路播放及出声仍待验证。

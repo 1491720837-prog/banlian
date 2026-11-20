@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   getMetadata,
+  resolveEmbed,
   getStream,
   invalidateStream,
   HEADERS,
@@ -159,6 +160,9 @@ export function createApp({
     );
     res.setHeader("Content-Disposition", "inline");
     await pipeline(upstream, res);
+  });
+  app.post("/api/bilibili/embed", async (req, res) => {
+    res.json(await resolveEmbed(req.body.url));
   });
   app.post("/api/resolve", async (req, res) => {
     res.json(await resolveSource(req.body.url));

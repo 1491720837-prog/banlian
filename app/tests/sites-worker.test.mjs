@@ -66,3 +66,20 @@ test("emits the files required by Sites packaging", async () => {
   await access(new URL("../dist/server/index.js", import.meta.url));
   await access(new URL("../dist/.openai/hosting.json", import.meta.url));
 });
+
+test("official Bilibili embeds resolve complete links without the cloud media relay", async () => {
+  const request = new Request("https://example.test/api/bilibili/embed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: "https://www.bilibili.com/video/BV1GQgg6yEy5/?p=2" }),
+  });
+  const response = await worker.fetch(request, {
+    MEDIA_BACKEND_MODE: "miaoda",
+    MEDIA_BACKEND_URL: "https://unused.invalid/app/test",
+  });
+  assert.equal(response.status, 200);
+  const item = await response.json();
+  assert.equal(item.provider, "bilibili");
+  assert.equal(item.bvid, "BV1GQgg6yEy5");
+  assert.equal(item.page, 2);
+});
