@@ -280,8 +280,14 @@ export function App() {
           ref={playerPanel}
           aria-label="伴练播放器"
           tabIndex={-1}
-          onClick={() => {
-            if (fullscreen) immersive.reveal();
+          onClick={(event) => {
+            if (
+              fullscreen &&
+              !event.target.closest(
+                ".pip-toolbar,.main-video-tools,.pip-resize-corner",
+              )
+            )
+              immersive.reveal();
           }}
           onPointerDownCapture={(e) => {
             if (fullscreen && e.target.closest("button,input,select,a"))
@@ -294,7 +300,13 @@ export function App() {
             if (fullscreen) immersive.release();
           }}
           onFocusCapture={(e) => {
-            if (fullscreen && e.target.matches("button,input,select,a"))
+            if (
+              fullscreen &&
+              e.target.matches("button,input,select,a") &&
+              !e.target.closest(
+                ".pip-toolbar,.main-video-tools,.pip-resize-corner",
+              )
+            )
               immersive.reveal();
           }}
         >
@@ -373,6 +385,9 @@ export function App() {
                       <VideoVolume
                         kind={kind}
                         embedded={isBilibili(current[kind])}
+                        onEmbeddedPlay={(audible) =>
+                          controls.current[kind]?.playWithSound?.(audible)
+                        }
                         volume={prefs[`${kind}Volume`]}
                         onVolume={(value) =>
                           changePrefs({ [`${kind}Volume`]: value })
@@ -521,7 +536,7 @@ export function App() {
               <BookmarkSimple size={15} />
               <span>
                 {hasEmbed
-                  ? "B 站的暂停、倍速和音量在画面内操作，进度需手动记录"
+                  ? "B 站进度需手动记录，上方声音按钮可选有声或静音起播"
                   : "切换时保留另一边的进度 · 队列播完后，另一边继续"}
               </span>
             </div>
@@ -787,7 +802,7 @@ function Composer({ kind, onAdd, notify }) {
     </form>
   );
 }
-function VideoVolume({ kind, embedded, volume, onVolume }) {
+function VideoVolume({ kind, embedded, onEmbeddedPlay, volume, onVolume }) {
   const [open, setOpen] = useState(false);
   const widget = useRef(null);
   useEffect(() => {
@@ -808,7 +823,7 @@ function VideoVolume({ kind, embedded, volume, onVolume }) {
   return (
     <div className="video-volume" ref={widget}>
       <IconButton
-        label={`${labels[kind]}音量`}
+        label={`${labels[kind]}${embedded ? "声音" : "音量"}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -819,12 +834,25 @@ function VideoVolume({ kind, embedded, volume, onVolume }) {
         )}
       </IconButton>
       {open && (
-        <div className="video-volume-popover">
+        <div
+          className={`video-volume-popover ${embedded ? "embed-sound-options" : ""}`}
+        >
           {embedded ? (
-            <p>
-              轻点 B
-              站画面，使用播放器控制栏的扬声器。设备没有提供独立滑块时，音量键会调节整体声音。
-            </p>
+            <>
+              <p>从已保存的进度重新打开。没有书签时从头播放。</p>
+              {[false, true].map((audible) => (
+                <button
+                  key={String(audible)}
+                  className="small-button"
+                  onClick={() => {
+                    onEmbeddedPlay(audible);
+                    setOpen(false);
+                  }}
+                >
+                  {audible ? "有声播放" : "静音播放"}
+                </button>
+              ))}
+            </>
           ) : (
             <>
               <input

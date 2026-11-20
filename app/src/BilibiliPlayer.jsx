@@ -27,11 +27,19 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
   const [opened, setOpened] = useState(() =>
     autoPlay ? { position, attempt: 0 } : null,
   );
-  const start = () =>
-    setOpened((prev) => ({ position, attempt: (prev?.attempt ?? 0) + 1 }));
+  const start = (muted) =>
+    setOpened((prev) => ({
+      position,
+      attempt: (prev?.attempt ?? 0) + 1,
+      muted: muted ?? prev?.muted ?? false,
+    }));
+  const isiPad =
+    /iPad/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   useImperativeHandle(ref, () => ({
-    play: start,
+    play: () => start(),
+    playWithSound: (audible) => start(!audible),
     save() {},
     pause() {},
   }));
@@ -41,7 +49,7 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
     p: String(item.page),
     t: String(Math.floor(opened?.position || 0)),
     autoplay: "1",
-    muted: "0",
+    muted: opened?.muted ? "1" : "0",
     danmaku: "0",
   });
   return (
@@ -51,8 +59,9 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
           key={opened.attempt}
           title={`B 站播放器：${item.title}`}
           src={`https://player.bilibili.com/player.html?${params}`}
-          allow="autoplay; fullscreen"
-          allowFullScreen
+          allow={
+            isiPad ? "autoplay; fullscreen 'none'" : "autoplay; fullscreen"
+          }
           referrerPolicy="strict-origin-when-cross-origin"
         />
       ) : (
@@ -60,7 +69,7 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
           {item.cover && (
             <img className="bili-poster" src={item.cover} alt="" />
           )}
-          <button className="video-play bili-start" onClick={start}>
+          <button className="video-play bili-start" onClick={() => start()}>
             <Play size={20} weight="fill" />
             {position ? `继续 ${formatTime(position)}` : "播放"}
           </button>
