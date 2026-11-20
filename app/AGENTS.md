@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.3.5: Keep the inset drag and resize handles directly available in fullscreen when the timelines auto-hide. Put each controllable track’s volume adjustment over its own video; for official Bilibili embeds show instructions for the embedded controls.
+
 ### v0.3.3 cloud source verification
 
 - The user authorized Feishu Miaoda cloud deployment. Sites now relays media to the authenticated Miaoda backend; the main URL, private access, and R2 sync remain in Sites. Never require the development computer for production.

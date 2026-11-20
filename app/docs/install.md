@@ -5,7 +5,8 @@
 ## 安卓
 
 1. 用 Chrome 打开正式网址，以创建本项目的 ChatGPT 账户登录。应用目前仅对你本人开放。
-2. 点浏览器右上角菜单 →「添加到主屏幕」→「安装」（或「创建快捷方式」）。
+2. 点 Chrome 右上角 ⋮ →「添加到主屏幕」或「安装并创建快捷方式」→「创建快捷方式」→「添加」。这是 Chrome 可以直接打开的主屏幕图标。
+   如果选择「安装」时显示「无法安装此应用」，返回上一级改选「创建快捷方式」。如果 Chrome 没有提供快捷方式选项，可以把正式网址收藏为书签。
 3. 以后点击桌面的「伴练」图标打开。
 
 ## iPad
@@ -28,4 +29,4 @@
 
 视频仍受来源平台的公开权限、地域和临时接口限制。VIP/加密视频使用原站；两路同时有声与后台恢复仍需在你的实际设备验收。
 
-官方安装说明：[Chrome](https://developer.chrome.com/blog/how_chrome_helps_users_install_the_apps_they_value)、[iPad Safari](https://support.apple.com/zh-hans/guide/ipad/ipad8f1f7a29/ipados)。
+官方安装说明：[Chrome 主屏幕快捷方式](https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&hl=zh-Hans)、[iPad Safari](https://support.apple.com/zh-hans/guide/ipad/ipad8f1f7a29/ipados)。

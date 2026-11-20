@@ -74,11 +74,15 @@ export function PipFrame({
     const resize = e.target.closest("[data-pip-resize]"),
       move =
         e.target.closest("[data-pip-move]") ||
-        (immersive && !e.target.closest("button,input,select,a"));
+        (e.target.closest(".pip-toolbar") &&
+          !e.target.closest("button,input,select,a,.video-volume-popover")) ||
+        (immersive &&
+          !e.target.closest("button,input,select,a,.video-volume-popover"));
     if (
       !resize &&
       !move &&
-      (e.pointerType !== "touch" || e.target.closest("button,input,select,a"))
+      (e.pointerType !== "touch" ||
+        e.target.closest("button,input,select,a,.video-volume-popover"))
     )
       return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -121,7 +125,12 @@ export function PipFrame({
       if (Math.abs(dx) + Math.abs(dy) < 4) return;
       publish(
         g.mode === "resize"
-          ? { ...g.rect, width: g.rect.width + dx }
+          ? {
+              ...g.rect,
+              width:
+                g.rect.width +
+                (Math.abs(dx) >= Math.abs(dy) ? dx : (dy * 16) / 9),
+            }
           : { ...g.rect, left: g.rect.left + dx, top: g.rect.top + dy },
       );
     }
@@ -153,7 +162,12 @@ export function PipFrame({
       onPointerUp={end}
       onPointerCancel={end}
       onClickCapture={(e) => {
-        if (active && Date.now() < suppress.current) {
+        if (
+          active &&
+          Date.now() < suppress.current &&
+          (!e.target.closest("button,input,select,a") ||
+            e.target.closest("[data-pip-move],[data-pip-resize]"))
+        ) {
           e.preventDefault();
           e.stopPropagation();
         }

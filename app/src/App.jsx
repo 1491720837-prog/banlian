@@ -355,42 +355,38 @@ export function App() {
                     prefs={prefs}
                     onChange={changePrefs}
                   >
-                    {mainKind !== kind && (
-                      <div className="pip-toolbar">
+                    <div
+                      className={
+                        mainKind !== kind ? "pip-toolbar" : "main-video-tools"
+                      }
+                    >
+                      {mainKind !== kind && (
                         <button
                           className="drag-handle"
                           aria-label="拖动小窗"
+                          title="拖动小窗，也可在这条工具栏上双指缩放"
                           data-pip-move
                         >
                           <DotsSix size={20} />
                         </button>
-                        <span>
-                          {kind === "course" ? "完整原声" : "学习内容"}
-                        </span>
-                        <button
-                          aria-label="调整小窗大小"
-                          title="调整小窗大小"
-                          onClick={() =>
-                            changePrefs({
-                              pipSize:
-                                prefs.pipSize < 0.35
-                                  ? 0.42
-                                  : prefs.pipSize < 0.45
-                                    ? 0.5
-                                    : 0.3,
-                            })
-                          }
-                        >
-                          <ArrowsOut size={16} />
-                        </button>
+                      )}
+                      <VideoVolume
+                        kind={kind}
+                        embedded={isBilibili(current[kind])}
+                        volume={prefs[`${kind}Volume`]}
+                        onVolume={(value) =>
+                          changePrefs({ [`${kind}Volume`]: value })
+                        }
+                      />
+                      {mainKind !== kind && (
                         <button
                           aria-label="互换大小画面"
                           onClick={() => changePrefs({ main: kind })}
                         >
                           <ArrowsLeftRight size={16} />
                         </button>
-                      </div>
-                    )}
+                      )}
+                    </div>
                     {isBilibili(current[kind]) ? (
                       <BilibiliPlayer
                         key={current[kind].id}
@@ -513,12 +509,8 @@ export function App() {
                   item={current[kind]}
                   progress={current[kind] && state.progress[current[kind].id]}
                   playing={playing[kind]}
-                  volume={prefs[`${kind}Volume`]}
                   rate={prefs[`${kind}Rate`]}
                   onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
-                  onVolume={(value) =>
-                    changePrefs({ [`${kind}Volume`]: value })
-                  }
                   onToggle={() => controls.current[kind]?.toggle()}
                   onSeek={(value) => controls.current[kind]?.seek(value)}
                   onQueue={() => showQueue(kind)}
@@ -795,6 +787,74 @@ function Composer({ kind, onAdd, notify }) {
     </form>
   );
 }
+function VideoVolume({ kind, embedded, volume, onVolume }) {
+  const [open, setOpen] = useState(false);
+  const widget = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event) => {
+      if (!widget.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="video-volume" ref={widget}>
+      <IconButton
+        label={`${labels[kind]}音量`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {embedded || volume > 0 ? (
+          <SpeakerHigh size={19} />
+        ) : (
+          <SpeakerSlash size={19} />
+        )}
+      </IconButton>
+      {open && (
+        <div className="video-volume-popover">
+          {embedded ? (
+            <p>
+              轻点 B
+              站画面，使用播放器控制栏的扬声器。设备没有提供独立滑块时，音量键会调节整体声音。
+            </p>
+          ) : (
+            <>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                value={volume}
+                aria-label={`调整${labels[kind]}音量`}
+                onChange={(event) => onVolume(Number(event.target.value))}
+              />
+              <output>{Math.round(volume * 100)}%</output>
+              <IconButton
+                label={volume ? "静音" : "恢复声音"}
+                onClick={() => onVolume(volume ? 0 : 0.7)}
+              >
+                {volume ? (
+                  <SpeakerSlash size={16} />
+                ) : (
+                  <SpeakerHigh size={16} />
+                )}
+              </IconButton>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EmbedTrack({ kind, item, progress, onContinue, onBookmark, onQueue }) {
   const position = progress?.completed ? 0 : progress?.position || 0;
   return (
@@ -825,10 +885,8 @@ function Track({
   item,
   progress,
   playing,
-  volume,
   rate,
   onRate,
-  onVolume,
   onToggle,
   onSeek,
   onQueue,
@@ -887,23 +945,6 @@ function Track({
           </option>
         ))}
       </select>
-      <div className="volume-control">
-        <IconButton
-          label={`${volume ? "静音" : "恢复"}${labels[kind]}`}
-          onClick={() => onVolume(volume ? 0 : 0.7)}
-        >
-          {volume ? <SpeakerHigh size={21} /> : <SpeakerSlash size={21} />}
-        </IconButton>
-        <input
-          type="range"
-          aria-label={`${labels[kind]}音量`}
-          min="0"
-          max="1"
-          step="0.01"
-          value={volume}
-          onChange={(e) => onVolume(Number(e.target.value))}
-        />
-      </div>
       <button className="switch-button" onClick={onQueue}>
         <ArrowsLeftRight size={20} />
         <span>换{labels[kind]}</span>

@@ -2055,6 +2055,69 @@ h1 {
 .bookmark-dialog label { display: block; margin-bottom: 8px; }
 .bookmark-dialog input { width: 100%; margin-bottom: 12px; }
 .bookmark-dialog .primary-button { width: 100%; }
-.is-fullscreen:not(.immersive-controls-hidden) .pip-video:has(.bili-surface) .pip-toolbar {
-  display: flex;
+/* These controls stay on each picture while the fullscreen timeline is hidden. */
+.main-video-tools {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
 }
+.is-fullscreen .main-video-tools {
+  top: calc(52px + env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+}
+.is-fullscreen .player-toolbar { pointer-events: none; }
+.is-fullscreen .player-toolbar button { pointer-events: auto; }
+.main-video-tools .video-volume-popover { left: 0; right: auto; }
+.pip-video .pip-toolbar {
+  position: relative;
+  z-index: 5;
+  touch-action: none;
+}
+.pip-toolbar .drag-handle {
+  flex: 1;
+  min-width: 34px;
+  justify-items: start;
+}
+.is-fullscreen .pip-video .pip-toolbar {
+  display: flex;
+  position: absolute;
+  background: #151515bd;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.is-fullscreen .pip-video .pip-resize-corner {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.video-volume { position: relative; }
+.video-volume > .icon-button {
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  background: #171717cc;
+}
+.video-volume-popover {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(186px, 70vw);
+  padding: 6px 8px;
+  border: 1px solid #565352;
+  border-radius: 8px;
+  background: #211f1f;
+  color: #fff;
+  font-size: 13px;
+}
+.video-volume-popover p { margin: 0; line-height: 1.45; }
+.video-volume-popover input { min-width: 0; flex: 1; accent-color: #ffa844; }
+.video-volume-popover output { flex: none; font-variant-numeric: tabular-nums; }
+.video-volume-popover .icon-button { width: 24px; height: 28px; padding: 0; }
+.pip-toolbar .video-volume { position: static; }
+.pip-toolbar .video-volume-popover { right: 3px; width: min(186px, calc(100% - 6px)); }
