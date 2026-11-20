@@ -40,3 +40,16 @@ export function rewriteHls(text, base, grant = hlsGrant) {
     )
     .join("\n");
 }
+export async function rewriteHlsAsync(text, base, grant) {
+  const targets = [];
+  const rewritten = rewriteHls(
+    text,
+    base,
+    (url) => `__BANLIAN_MEDIA_${targets.push(url) - 1}__`,
+  );
+  const urls = await Promise.all(targets.map(grant));
+  return rewritten.replace(
+    /__BANLIAN_MEDIA_(\d+)__/g,
+    (_m, index) => urls[Number(index)],
+  );
+}

@@ -14,3 +14,4 @@ app/output/playwright/*
 
 .wrangler/
 .dev.vars
+.deploy/

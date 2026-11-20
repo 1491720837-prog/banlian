@@ -1,4 +1,5 @@
 import { mixinKey, signWbi } from "./wbi.mjs";
+import { fetchSource } from "./transport.mjs";
 const API = "https://api.bilibili.com/";
 const HEADERS = {
   "User-Agent":
@@ -23,16 +24,71 @@ export function parseInput(input) {
     throw new SourceError("分 P 编号不正确");
   return { bvid: match[0], page };
 }
+let visitorCookie = "",
+  visitorPromise,
+  visitorRetryAt = 0,
+  visitorStatus = 0;
+const apiHeaders = () => ({
+  ...HEADERS,
+  ...(visitorCookie ? { Cookie: visitorCookie } : {}),
+});
+// Only the two anonymous visitor cookies issued by Bilibili are retained.
+// No account login cookie is accepted, generated or forwarded to media CDNs.
+async function initializeVisitor() {
+  if (visitorCookie) return true;
+  if (Date.now() < visitorRetryAt) return false;
+  if (!visitorPromise) {
+    visitorRetryAt = Date.now() + 300000;
+    visitorPromise = (async () => {
+      try {
+        const r = await fetchSource(API + "x/frontend/finger/spi", {
+          headers: HEADERS,
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+        });
+        visitorStatus = r.status;
+        if (!r.ok) {
+          await r.body?.cancel();
+          return false;
+        }
+        const j = await r.json(),
+          a = j.data?.b_3,
+          b = j.data?.b_4;
+        if (
+          j.code !== 0 ||
+          !/^[\w-]{10,200}$/.test(a || "") ||
+          !/^[\w-]{10,200}$/.test(b || "")
+        )
+          return false;
+        visitorCookie = `buvid3=${a}; buvid4=${b}`;
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+  }
+  const result = await visitorPromise;
+  visitorPromise = undefined;
+  return result;
+}
+export const anonymousVisitorStatus = () => ({
+  ready: !!visitorCookie,
+  status: visitorStatus,
+});
 async function rawApi(path, params) {
-  const res = await fetch(API + path + "?" + new URLSearchParams(params), {
-    headers: {
-      ...HEADERS,
-      Referer: params.bvid
-        ? `https://www.bilibili.com/video/${params.bvid}/`
-        : HEADERS.Referer,
+  const res = await fetchSource(
+    API + path + "?" + new URLSearchParams(params),
+    {
+      headers: {
+        ...apiHeaders(),
+        Referer: params.bvid
+          ? `https://www.bilibili.com/video/${params.bvid}/`
+          : HEADERS.Referer,
+      },
+      signal: AbortSignal.timeout(15000),
+      redirect: "error",
     },
-    signal: AbortSignal.timeout(15000),
-  });
+  );
   if (!res.ok) {
     console.error(
       "bilibili-upstream",
@@ -64,8 +120,8 @@ let publicKey;
 async function wbiKey() {
   if (!publicKey || publicKey.until < Date.now()) {
     const promise = (async () => {
-      const r = await fetch(API + "x/web-interface/nav", {
-        headers: HEADERS,
+      const r = await fetchSource(API + "x/web-interface/nav", {
+        headers: apiHeaders(),
         signal: AbortSignal.timeout(10000),
       });
       if (!r.ok) {
@@ -86,11 +142,17 @@ async function wbiKey() {
   return publicKey.promise;
 }
 async function api(path, params) {
+  const hadVisitor = !!visitorCookie;
   try {
     return await rawApi(path, params);
   } catch (error) {
     // Try the public web client's signed protocol once, without visitor cookies.
     if (error.upstreamStatus !== 412) throw error;
+    if (!hadVisitor && (await initializeVisitor())) {
+      try {
+        return await rawApi(path, params);
+      } catch {}
+    }
     const signedPath =
       path === "x/web-interface/view"
         ? "x/web-interface/wbi/view/detail"
@@ -135,7 +197,7 @@ export async function expandInput(input) {
     )
       throw new SourceError("这个分享链接跳转到了不支持的网站");
     if (url.pathname.startsWith("/video/BV")) return parseInput(url.href);
-    const res = await fetch(url, {
+    const res = await fetchSource(url, {
       headers: HEADERS,
       redirect: "manual",
       signal: AbortSignal.timeout(10000),

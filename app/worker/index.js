@@ -102,7 +102,8 @@ async function api(request, env) {
       ok: true,
       runtime: "cloud",
       storage: !!env.BUCKET,
-      version: "0.3.2",
+      version: "0.3.3",
+      mediaBackend: env.MEDIA_BACKEND_MODE || "builtin",
     });
   if (p === "/api/sync" && ["GET", "PUT"].includes(method)) {
     const key = request.headers.get("authorization")?.replace(/^Bearer /, "");

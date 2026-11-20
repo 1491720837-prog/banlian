@@ -1,4 +1,5 @@
 import { relayAuth } from "./relay-auth.mjs";
+import { fetchSource } from "./transport.mjs";
 import express from "express";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
@@ -12,6 +13,7 @@ import {
   invalidateStream,
   HEADERS,
   SourceError,
+  anonymousVisitorStatus,
 } from "./bilibili.mjs";
 import { emptyState, mergeState, validateState } from "./model.mjs";
 import { resolveSource, publicUrl, requestPublic } from "./sources.mjs";
@@ -21,11 +23,18 @@ import {
   MANGO_HEADERS,
   readLimited,
 } from "./mango.mjs";
-import { hlsGrant, hlsSource, rewriteHls } from "./hls.mjs";
+import { hlsGrant, hlsSource, rewriteHls, rewriteHlsAsync } from "./hls.mjs";
+import {
+  grant as encryptedGrant,
+  source as encryptedSource,
+} from "../shared/media-tokens.js";
 
 export function createApp({
   dataDir = process.env.DATA_DIR || path.resolve("data"),
   mediaBackendKey = process.env.MEDIA_BACKEND_KEY,
+  serveClient = true,
+  mediaChunkBytes = 0,
+  mediaEncryptionKey = process.env.MIAODA_MEDIA_KEY,
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -48,8 +57,7 @@ export function createApp({
     }
     next();
   });
-  if (mediaBackendKey)
-    app.use("/api", relayAuth(mediaBackendKey));
+  if (mediaBackendKey) app.use("/api", relayAuth(mediaBackendKey));
   app.use(express.json({ limit: "2mb" }));
   const limits = new Map();
   app.use("/api", (req, res, next) => {
@@ -73,11 +81,21 @@ export function createApp({
       return res.status(429).json({ error: "操作太频繁，请稍后重试" });
     next();
   });
-  app.get("/api/health", (_req, res) => res.json({ ok: true }));
+  app.get("/api/health", (_req, res) =>
+    res.json({
+      ok: true,
+      runtime: "node-media",
+      chunkBytes: mediaChunkBytes,
+      portableGrants: !!mediaEncryptionKey,
+      anonymousVisitor: anonymousVisitorStatus(),
+    }),
+  );
   app.get("/api/mango/playback/:id", async (req, res) => {
     const media = await mangoStream(req.params.id, req.query.refresh === "1");
     res.json({
-      url: hlsGrant(media.url),
+      url: mediaEncryptionKey
+        ? await encryptedGrant(media.url, mediaEncryptionKey)
+        : hlsGrant(media.url),
       type: "hls",
       duration: media.duration,
       quality: media.quality,
@@ -101,7 +119,9 @@ export function createApp({
     await pipeline(upstream, res);
   });
   app.get("/api/hls/:token", async (req, res) => {
-    const url = hlsSource(req.params.token),
+    const url = mediaEncryptionKey
+        ? await encryptedSource(req.params.token, mediaEncryptionKey)
+        : hlsSource(req.params.token),
       c = new AbortController();
     res.on("close", () => c.abort());
     const headers = { ...MANGO_HEADERS };
@@ -119,7 +139,12 @@ export function createApp({
       /\.m3u8(?:[?#]|$)/i.test(url) ||
       /mpegurl/i.test(upstream.headers["content-type"] || "")
     ) {
-      const text = rewriteHls(await readLimited(upstream), url);
+      const manifest = await readLimited(upstream);
+      const text = mediaEncryptionKey
+        ? await rewriteHlsAsync(manifest, url, (u) =>
+            encryptedGrant(u, mediaEncryptionKey),
+          )
+        : rewriteHls(manifest, url);
       res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
       return res.send(text);
     }
@@ -153,6 +178,11 @@ export function createApp({
       if (!/^bytes=\d*-\d*$/.test(req.headers.range))
         return res.status(416).end();
       headers.Range = req.headers.range;
+    }
+    if (mediaChunkBytes > 0) {
+      const match = headers.Range?.match(/^bytes=(\d+)-(\d*)$/);
+      const start = match ? Number(match[1]) : 0;
+      if (!headers.Range || match) headers.Range = `bytes=${start}-${Math.min(match?.[2] ? Number(match[2]) : Infinity,start+mediaChunkBytes-1)}`;
     }
     const c = new AbortController();
     res.on("close", () => c.abort());
@@ -201,7 +231,7 @@ export function createApp({
     const url = new URL(v._picture);
     if (url.protocol !== "https:" || !url.hostname.endsWith(".hdslb.com"))
       throw new SourceError("封面暂时不可用");
-    const upstream = await fetch(url, {
+    const upstream = await fetchSource(url, {
       headers: HEADERS,
       signal: AbortSignal.timeout(15000),
       redirect: "error",
@@ -224,12 +254,18 @@ export function createApp({
         return res.status(416).end();
       headers.Range = req.headers.range;
     }
+    if (mediaChunkBytes > 0) {
+      const match = headers.Range?.match(/^bytes=(\d+)-(\d*)$/);
+      const start = match ? Number(match[1]) : 0;
+      if (!headers.Range || match)
+        headers.Range = `bytes=${start}-${Math.min(match?.[2] ? Number(match[2]) : Infinity, start + mediaChunkBytes - 1)}`;
+    }
     const controller = new AbortController();
     res.on("close", () => controller.abort());
     const open = async (url) => {
       const timeout = setTimeout(() => controller.abort(), 20000);
       try {
-        return await fetch(url, {
+        return await fetchSource(url, {
           headers,
           signal: controller.signal,
           redirect: "error",
@@ -311,16 +347,21 @@ export function createApp({
       if (locks.get(file) === job) locks.delete(file);
     }
   });
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  app.use(express.static(path.join(root, "dist/client"), { maxAge: 0 }));
-  app.get("/{*splat}", (req, res, next) =>
-    req.path.startsWith("/api/")
-      ? res.status(404).json({ error: "接口不存在" })
-      : res.sendFile(
-          path.join(root, "dist/client/index.html"),
-          (err) => err && next(err),
-        ),
-  );
+  if (serveClient) {
+    const root = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+    );
+    app.use(express.static(path.join(root, "dist/client"), { maxAge: 0 }));
+    app.get("/{*splat}", (req, res, next) =>
+      req.path.startsWith("/api/")
+        ? res.status(404).json({ error: "接口不存在" })
+        : res.sendFile(
+            path.join(root, "dist/client/index.html"),
+            (err) => err && next(err),
+          ),
+    );
+  }
   app.use((err, req, res, _next) => {
     if (res.headersSent) return res.end();
     res.status(err.status || 502).json({
@@ -329,7 +370,7 @@ export function createApp({
   });
   return app;
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 8787);
   createApp().listen(port, "0.0.0.0", () =>
     console.log(`Banlian server listening on port ${port}`),

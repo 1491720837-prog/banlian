@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import https from "node:https";
+import { Readable } from "node:stream";
+import { getSourceTransport } from "./transport.mjs";
 import ipaddr from "ipaddr.js";
 import { SourceError, getMetadata } from "./bilibili.mjs";
 
@@ -58,6 +60,30 @@ export async function requestPublic(
   )
     throw new SourceError("不支持内网或保留网络地址");
   const address = addresses[0];
+  const transport = getSourceTransport();
+  if (transport) {
+    const r = await transport(url.href, {
+      headers,
+      signal,
+      redirect: "manual",
+    });
+    if ([301, 302, 303, 307, 308].includes(r.status)) {
+      const location = r.headers.get("location");
+      await r.body?.cancel();
+      if (!location || redirects >= 3)
+        throw new SourceError("视频链接跳转次数过多");
+      return requestPublic(
+        new URL(location, url).href,
+        headers,
+        signal,
+        redirects + 1,
+      );
+    }
+    const stream = r.body ? Readable.fromWeb(r.body) : Readable.from([]);
+    stream.statusCode = r.status;
+    stream.headers = Object.fromEntries(r.headers);
+    return stream;
+  }
   const response = await new Promise((resolve, reject) => {
     const req = https.request(
       url,
@@ -105,9 +131,8 @@ export async function resolveSource(input) {
   const u = new URL(source.url),
     sourceId = createHash("sha256").update(u.href).digest("hex").slice(0, 24);
   if (/(^|\.)mgtv\.com$/i.test(u.hostname)) {
-    const { mangoVideoId, mangoMetadata, mangoProgram } = await import(
-      "./mango.mjs"
-    );
+    const { mangoVideoId, mangoMetadata, mangoProgram } =
+      await import("./mango.mjs");
     const id = mangoVideoId(u.href);
     if (id) {
       const { _picture, ...v } = await mangoMetadata(id);

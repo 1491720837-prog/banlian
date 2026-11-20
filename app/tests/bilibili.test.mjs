@@ -69,6 +69,8 @@ test("HTTP 412 can use the public signed web protocol, without login cookies", a
     globalThis.fetch = async (url, options) => {
       const u = new URL(url);
       calls.push({ url: u, headers: options.headers });
+      if (u.pathname === "/x/frontend/finger/spi")
+        return new Response("{}", { status: 412 });
       if (u.pathname === "/x/web-interface/view")
         return new Response("{}", { status: 412 });
       if (u.pathname === "/x/web-interface/nav")
@@ -100,7 +102,7 @@ test("HTTP 412 can use the public signed web protocol, without login cookies", a
     };
     const m = await getMetadata({ bvid: "BV0987654321", page: 1 });
     assert.equal(m.title, "signed example");
-    assert.equal(calls.length, 3);
+    assert.equal(calls.length, 4);
     assert.ok(
       calls.every(
         (c) =>

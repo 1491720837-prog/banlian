@@ -2,11 +2,11 @@
 
 一边锻炼，一边听好内容。适配安卓手机与 iPad 的双队列播放器，采用深色「沉浸播放」设计。
 
-当前版本 **v0.3.2**。[版本记录](CHANGELOG.md) · [安卓/iPad 打开与安装](app/docs/install.md)
+当前版本 **v0.3.3**。[版本记录](CHANGELOG.md) · [安卓/iPad 打开与安装](app/docs/install.md)
 
 正式云端网址：[打开伴练](https://banlian.flowerymidge4.chatgpt.site/)。发布状态见 [云端记录](app/docs/cloud-release.md)。手机/iPad 无需开发电脑保持开机。
 
-**当前云端 B 站接口返回 HTTP 412，添加/播放暂不可用。正在核验兼容接口与其他云端运行方式；网页部署成功不代表视频来源可用。**
+**当前云端 B 站接口返回 HTTP 412，添加/播放暂不可用。妙搭视频后端已部署且芒果清单/分段已通过，B 站在两家云端仍被拒绝；网页部署成功不代表视频来源可用。**
 
 ![平板布局的实际浏览器截图](app/output/playwright/v020-ipad-pinch.png)
 

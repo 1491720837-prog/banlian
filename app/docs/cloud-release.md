@@ -2,7 +2,7 @@
 
 正式地址：https://banlian.flowerymidge4.chatgpt.site/
 
-## v0.3.2 最新部署
+## v0.3.2 历史部署
 
 2026-11-20 18:22（北京时间），Sites 返回 status=succeeded。手机横屏与手机/iPad 全屏控制条更新已发布。
 
@@ -42,3 +42,15 @@ GitHub 仍是私有源码仓库；Sites 使用单独的托管源码镜像。两�
 云端部署由平台明确返回成功，生产环境已加载第 1 版秘密变量。首次查阅生产错误日志为空。独立测试浏览器没有本人的 ChatGPT 登录态，无法以发布成功或空日志代替登录后的视频来源网络与同步验收；这些仍需在本人已登录设备检查。未生成或使用绕过登录的 bearer token，也未扩大访问权限。
 
 来源平台可能对云端网络、地域或公开接口有限制；如果设备上出现来源错误，应检查生产日志并修复，不应重新要求用户常开电脑。
+
+## v0.3.3 妙搭迁移
+
+妙搭视频服务 app_17jdxp65jz2 已完成授权、创建、构建和发布；已发布 commit 05748f502a896ba61d40908e2b397979728f9fe2，release 7710211166291791152，状态 finished。芒果实际清单与 Range 分段通过；B 站仍 HTTP 412。详情见 verification-v033.md。
+
+Sites 运行配置已更新至第 2 版，新增秘密 MEDIA_BACKEND_MODE、MEDIA_BACKEND_URL、MEDIA_BACKEND_KEY；原 MEDIA_KEY 保留。2026-11-20 19:18（北京时间）部署成功，已加载这组配置。原页面登录与 R2 进度存储不迁移。
+
+- 源码镜像：8aa201926ad84b44e3bc83f8bccd45857be8bcf4。
+- 部署：appgdep_6b002c7f5a688191912e2950904c265b。
+- 版本：appgprj_6b0009cd0bf48191b3e1dbe373a11883~appgver_cc04a51d69b88191985f7c1c68cc7efd。
+- 妙搭运行：https://xrbpyp9khg.feishuapp.com/app/app_17jdxp65jz2。
+- 妙搭管理：https://miaoda.feishu.cn/app/app_17jdxp65jz2。
