@@ -2127,3 +2127,6 @@ h1 {
   align-items: stretch;
 }
 .embed-sound-options button { justify-content: center; min-height: 34px; }
+
+.embed-sound-options [aria-pressed="true"] { border-color: #ffa844; color: #ffa844; }
+.speed-alternative { color: #ffa844; white-space: nowrap; }

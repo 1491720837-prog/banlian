@@ -20,18 +20,18 @@ export function isBilibiliLink(input) {
 }
 
 export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
-  { item, progress, autoPlay },
+  { item, progress, autoPlay, startMuted },
   ref,
 ) {
   const position = progress?.completed ? 0 : progress?.position || 0;
   const [opened, setOpened] = useState(() =>
-    autoPlay ? { position, attempt: 0 } : null,
+    autoPlay ? { position, attempt: 0, muted: startMuted } : null,
   );
-  const start = (muted) =>
+  const start = () =>
     setOpened((prev) => ({
       position,
       attempt: (prev?.attempt ?? 0) + 1,
-      muted: muted ?? prev?.muted ?? false,
+      muted: startMuted,
     }));
   const isiPad =
     /iPad/.test(navigator.userAgent) ||
@@ -39,7 +39,6 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
 
   useImperativeHandle(ref, () => ({
     play: () => start(),
-    playWithSound: (audible) => start(!audible),
     save() {},
     pause() {},
   }));

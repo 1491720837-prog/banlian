@@ -35,12 +35,16 @@ import { useImmersive } from "./useImmersive.js";
 import { formatTime, useSession } from "./session.js";
 
 const labels = { content: "内容", course: "课程" };
+const caoyuanDirect =
+  "https://oss.cyzone.cn/2026/0820/ecc3b5922d1889fa586bda4eec17b10d.mp4";
 function usePrefs() {
   const defaults = {
     contentVolume: 0.8,
     courseVolume: 0.65,
     contentRate: 1,
     courseRate: 1,
+    contentStartMuted: false,
+    courseStartMuted: false,
     main: "content",
     pipSize: 0.32,
     x: 0.98,
@@ -104,6 +108,7 @@ export function App() {
     [intent, setIntent] = useState({ content: false, course: false });
   const [message, setMessage] = useState("");
   const [bookmark, setBookmark] = useState(null);
+  const [loadingAlternative, setLoadingAlternative] = useState(false);
   const controls = useRef({}),
     stage = useRef(null),
     playerPanel = useRef(null),
@@ -191,6 +196,34 @@ export function App() {
     dispatch({ type: "add", item, kind, now });
     if (now) setTab("play");
     notify(`已加入${labels[kind]}队列${now ? "，准备播放" : ""}`);
+  };
+  const openSpeedAlternative = async (original) => {
+    setLoadingAlternative(true);
+    try {
+      const response = await fetch("/api/resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: caoyuanDirect }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const video = await response.json();
+      if (!response.ok || video.provider !== "direct") throw new Error();
+      const activeId = stateRef.current.active.content.id;
+      add(
+        {
+          ...video,
+          title: `${original.title} · 可倍速版`,
+          author: "硅谷101",
+          cover: original.cover,
+        },
+        "content",
+        activeId === original.id,
+      );
+    } catch {
+      notify("可倍速版暂时无法连接，请稍后重试");
+    } finally {
+      setLoadingAlternative(false);
+    }
   };
   const ended = (kind, id, duration) => {
     setPlaying((p) => ({ ...p, [kind]: false }));
@@ -385,8 +418,9 @@ export function App() {
                       <VideoVolume
                         kind={kind}
                         embedded={isBilibili(current[kind])}
-                        onEmbeddedPlay={(audible) =>
-                          controls.current[kind]?.playWithSound?.(audible)
+                        startMuted={prefs[`${kind}StartMuted`]}
+                        onStartMuted={(value) =>
+                          changePrefs({ [`${kind}StartMuted`]: value })
                         }
                         volume={prefs[`${kind}Volume`]}
                         onVolume={(value) =>
@@ -410,6 +444,7 @@ export function App() {
                         }}
                         item={current[kind]}
                         progress={state.progress[current[kind].id]}
+                        startMuted={prefs[`${kind}StartMuted`]}
                         autoPlay={intent[kind]}
                       />
                     ) : (
@@ -514,6 +549,14 @@ export function App() {
                   item={current[kind]}
                   progress={state.progress[current[kind].id]}
                   onContinue={() => controls.current[kind]?.play()}
+                  onSpeedAlternative={
+                    kind === "content" &&
+                    current[kind].bvid === "BV1GQgg6yEy5" &&
+                    current[kind].page === 1
+                      ? () => openSpeedAlternative(current[kind])
+                      : undefined
+                  }
+                  loadingAlternative={loadingAlternative}
                   onBookmark={() => setBookmark(current[kind])}
                   onQueue={() => showQueue(kind)}
                 />
@@ -536,7 +579,7 @@ export function App() {
               <BookmarkSimple size={15} />
               <span>
                 {hasEmbed
-                  ? "B 站进度需手动记录，上方声音按钮可选有声或静音起播"
+                  ? "B 站进度需手动记录，起播设置只在下次打开视频时生效"
                   : "切换时保留另一边的进度 · 队列播完后，另一边继续"}
               </span>
             </div>
@@ -802,7 +845,14 @@ function Composer({ kind, onAdd, notify }) {
     </form>
   );
 }
-function VideoVolume({ kind, embedded, onEmbeddedPlay, volume, onVolume }) {
+function VideoVolume({
+  kind,
+  embedded,
+  startMuted,
+  onStartMuted,
+  volume,
+  onVolume,
+}) {
   const [open, setOpen] = useState(false);
   const widget = useRef(null);
   useEffect(() => {
@@ -823,11 +873,11 @@ function VideoVolume({ kind, embedded, onEmbeddedPlay, volume, onVolume }) {
   return (
     <div className="video-volume" ref={widget}>
       <IconButton
-        label={`${labels[kind]}${embedded ? "声音" : "音量"}`}
+        label={`${labels[kind]}${embedded ? "起播声音" : "音量"}`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {embedded || volume > 0 ? (
+        {(embedded ? !startMuted : volume > 0) ? (
           <SpeakerHigh size={19} />
         ) : (
           <SpeakerSlash size={19} />
@@ -839,17 +889,18 @@ function VideoVolume({ kind, embedded, onEmbeddedPlay, volume, onVolume }) {
         >
           {embedded ? (
             <>
-              <p>从已保存的进度重新打开。没有书签时从头播放。</p>
+              <p>只在下次打开视频时生效，不会打断当前播放。</p>
               {[false, true].map((audible) => (
                 <button
                   key={String(audible)}
                   className="small-button"
+                  aria-pressed={startMuted === !audible}
                   onClick={() => {
-                    onEmbeddedPlay(audible);
+                    onStartMuted(!audible);
                     setOpen(false);
                   }}
                 >
-                  {audible ? "有声播放" : "静音播放"}
+                  {audible ? "下次有声起播" : "下次静音起播"}
                 </button>
               ))}
             </>
@@ -883,7 +934,16 @@ function VideoVolume({ kind, embedded, onEmbeddedPlay, volume, onVolume }) {
   );
 }
 
-function EmbedTrack({ kind, item, progress, onContinue, onBookmark, onQueue }) {
+function EmbedTrack({
+  kind,
+  item,
+  progress,
+  onContinue,
+  onBookmark,
+  onQueue,
+  onSpeedAlternative,
+  loadingAlternative,
+}) {
   const position = progress?.completed ? 0 : progress?.position || 0;
   return (
     <div className="track-row embed-track">
@@ -893,6 +953,15 @@ function EmbedTrack({ kind, item, progress, onContinue, onBookmark, onQueue }) {
           {item.title}
         </span>
       </div>
+      {onSpeedAlternative && (
+        <button
+          className="small-button speed-alternative"
+          disabled={loadingAlternative}
+          onClick={onSpeedAlternative}
+        >
+          {loadingAlternative ? "正在读取" : "使用可倍速版"}
+        </button>
+      )}
       <div className="embed-track-actions">
         <button className="small-button" onClick={onContinue}>
           <Play size={15} weight="fill" />{" "}

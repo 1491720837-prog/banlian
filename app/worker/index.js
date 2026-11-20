@@ -103,7 +103,7 @@ async function api(request, env) {
       ok: true,
       runtime: "cloud",
       storage: !!env.BUCKET,
-      version: "0.3.6",
+      version: "0.3.7",
       mediaBackend: env.MEDIA_BACKEND_MODE || "builtin",
     });
   if (p === "/api/sync" && ["GET", "PUT"].includes(method)) {
