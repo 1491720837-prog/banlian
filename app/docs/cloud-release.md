@@ -2,6 +2,19 @@
 
 正式地址：https://banlian.flowerymidge4.chatgpt.site/
 
+## v0.3.2 最新部署
+
+2026-11-20 18:22（北京时间），Sites 返回 status=succeeded。手机横屏与手机/iPad 全屏控制条更新已发布。
+
+- 源码镜像 commit：c2b9f6e519a79674a5991d4dee5f626939a040f1
+- 部署：appgdep_6b001f629b9881919e7ff97007869057
+- 版本：appgprj_6b0009cd0bf48191b3e1dbe373a11883~appgver_1e030ace16248191b48f047fc8c96740
+- 保持仅本人访问，环境变量版本 1。未配置替代视频后端。
+
+生产 B 站视频信息请求已确认 HTTP 412，添加和播放尚未恢复。本版本提供一次公开 WBI 协议兼容尝试，但尚无生产成功证据。用户已选择飞书妙搭作为替代云端视频后端，等待完成账号授权后继续部署和来源核验。
+
+详细边界见 verification-v032.md。以下为首版历史记录。
+
 2026-11-20 09:02 UTC，Sites 返回 status=succeeded，首次私有发布成功。
 
 - Site：appgprj_6b0009cd0bf48191b3e1dbe373a11883

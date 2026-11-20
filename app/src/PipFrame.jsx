@@ -7,6 +7,7 @@ export function PipFrame({
   stageRef,
   prefs,
   onChange,
+  immersive = false,
   children,
 }) {
   const frame = useRef(null),
@@ -24,11 +25,16 @@ export function PipFrame({
     if (stageRef.current) observer.observe(stageRef.current);
     return () => observer.disconnect();
   }, [stageRef]);
-  const rect = constrainPip(size, {
-    width: size.width * prefs.pipSize,
-    left: 0,
-    top: 0,
-  });
+  const headerHeight = immersive ? 0 : 32;
+  const rect = constrainPip(
+    size,
+    {
+      width: size.width * prefs.pipSize,
+      left: 0,
+      top: 0,
+    },
+    headerHeight,
+  );
   rect.left = prefs.x * Math.max(0, size.width - rect.width);
   rect.top = prefs.y * Math.max(0, size.height - rect.height);
   const measure = () => {
@@ -56,7 +62,7 @@ export function PipFrame({
   };
   const publish = (r) => {
     const s = stageRef.current.getBoundingClientRect(),
-      c = constrainPip(s, r);
+      c = constrainPip(s, r, headerHeight);
     onChange({
       pipSize: c.width / s.width,
       x: c.left / Math.max(1, s.width - c.width),
@@ -66,7 +72,9 @@ export function PipFrame({
   const start = (e) => {
     if (!active || e.button !== 0) return;
     const resize = e.target.closest("[data-pip-resize]"),
-      move = e.target.closest("[data-pip-move]");
+      move =
+        e.target.closest("[data-pip-move]") ||
+        (immersive && !e.target.closest("button,input,select,a"));
     if (
       !resize &&
       !move &&
@@ -91,13 +99,17 @@ export function PipFrame({
           x: (p[0].x + p[1].x) / 2 - g.stage.left,
           y: (p[0].y + p[1].y) / 2 - g.stage.top,
         };
-      const width = constrainPip(g.stage, {
-          ...g.rect,
-          width:
-            (g.rect.width * Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)) /
-            g.distance,
-        }).width,
-        height = (width * 9) / 16 + 32;
+      const width = constrainPip(
+          g.stage,
+          {
+            ...g.rect,
+            width:
+              (g.rect.width * Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y)) /
+              g.distance,
+          },
+          headerHeight,
+        ).width,
+        height = (width * 9) / 16 + headerHeight;
       publish({
         width,
         left: b.x - ((a.x - g.rect.left) / g.rect.width) * width,

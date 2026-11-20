@@ -25,6 +25,7 @@ import {
 import { Player } from "./Player.jsx";
 import { Queue } from "./Queue.jsx";
 import { PipFrame } from "./PipFrame.jsx";
+import { useImmersive } from "./useImmersive.js";
 import { formatTime, useSession } from "./session.js";
 
 const labels = { content: "内容", course: "课程" };
@@ -95,12 +96,13 @@ export function App() {
     [syncOpen, setSyncOpen] = useState(false);
   const [playing, setPlaying] = useState({ content: false, course: false }),
     [intent, setIntent] = useState({ content: false, course: false });
-  const [message, setMessage] = useState(""),
-    [fullscreen, setFullscreen] = useState(false);
+  const [message, setMessage] = useState("");
   const controls = useRef({}),
     stage = useRef(null),
     playerPanel = useRef(null),
     messageTimer = useRef(null);
+  const immersive = useImmersive(playerPanel, tab === "play");
+  const { fullscreen, controlsVisible } = immersive;
   const current = Object.fromEntries(
     ["content", "course"].map((k) => [
       k,
@@ -113,11 +115,6 @@ export function App() {
     messageTimer.current = setTimeout(() => setMessage(""), 4500);
   };
   useEffect(() => () => clearTimeout(messageTimer.current), []);
-  useEffect(() => {
-    const changed = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", changed);
-    return () => document.removeEventListener("fullscreenchange", changed);
-  }, []);
   useEffect(() => {
     const save = () =>
       Object.values(controls.current).forEach((c) => c?.save());
@@ -177,16 +174,7 @@ export function App() {
         else controls.current[k]?.play();
       }
   };
-  const full = async () => {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (playerPanel.current?.requestFullscreen)
-      try {
-        await playerPanel.current.requestFullscreen();
-      } catch {
-        notify("当前浏览器不支持全屏，可横屏观看");
-      }
-    else notify("可横屏观看，或将伴练添加到主屏幕");
-  };
+  const full = immersive.toggle;
   const add = (item, kind, now) => {
     if (now || !stateRef.current.active[kind].id) {
       controls.current[kind]?.save();
@@ -216,7 +204,9 @@ export function App() {
   const both = !!current.content && !!current.course,
     mainKind = both ? prefs.main : current.content ? "content" : "course";
   return (
-    <main className={`app-shell mobile-${tab}`}>
+    <main
+      className={`app-shell mobile-${tab} ${fullscreen ? "immersive-active" : ""}`}
+    >
       <header className="app-header">
         <Brand />
         <div className="header-actions">
@@ -275,11 +265,34 @@ export function App() {
           />
         </aside>
         <section
-          className={`player-panel ${queueOpen ? "queue-is-open" : ""}`}
+          className={`player-panel ${queueOpen ? "queue-is-open" : ""} ${fullscreen ? "is-fullscreen" : ""} ${fullscreen && !controlsVisible && !queueOpen ? "immersive-controls-hidden" : ""}`}
           ref={playerPanel}
           aria-label="伴练播放器"
+          tabIndex={-1}
+          onClick={() => {
+            if (fullscreen) immersive.reveal();
+          }}
+          onPointerDownCapture={(e) => {
+            if (fullscreen && e.target.closest("button,input,select,a"))
+              immersive.interact();
+          }}
+          onPointerUpCapture={() => {
+            if (fullscreen) immersive.release();
+          }}
+          onPointerCancelCapture={() => {
+            if (fullscreen) immersive.release();
+          }}
+          onFocusCapture={(e) => {
+            if (fullscreen && e.target.matches("button,input,select,a"))
+              immersive.reveal();
+          }}
         >
-          <div className="player-toolbar">
+          <div
+            className="player-toolbar"
+            inert={
+              fullscreen && !controlsVisible && !queueOpen ? true : undefined
+            }
+          >
             <span className="session-label">
               <span className="live-dot" />
               {Object.values(playing).some(Boolean)
@@ -319,6 +332,7 @@ export function App() {
                     kind={kind}
                     active={mainKind !== kind}
                     stageRef={stage}
+                    immersive={fullscreen}
                     prefs={prefs}
                     onChange={changePrefs}
                   >
@@ -368,6 +382,7 @@ export function App() {
                       volume={prefs[`${kind}Volume`]}
                       rate={prefs[`${kind}Rate`]}
                       autoPlay={intent[kind]}
+                      onSurfaceTap={fullscreen ? immersive.reveal : undefined}
                       onProgress={(position, duration, completed) =>
                         dispatch({
                           type: "progress",
@@ -407,7 +422,12 @@ export function App() {
               </div>
             )}
           </div>
-          <div className="playback-shelf">
+          <div
+            className="playback-shelf"
+            inert={
+              fullscreen && !controlsVisible && !queueOpen ? true : undefined
+            }
+          >
             <div className="shelf-heading">
               <button
                 className="quiet-button"
@@ -492,6 +512,7 @@ export function App() {
               <button
                 className="add-queue-button"
                 onClick={() => {
+                  if (fullscreen) immersive.exit();
                   setAddKind(queueKind);
                   setTab("add");
                   setQueueOpen(false);

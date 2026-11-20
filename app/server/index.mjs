@@ -1,3 +1,4 @@
+import { relayAuth } from "./relay-auth.mjs";
 import express from "express";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
@@ -24,6 +25,7 @@ import { hlsGrant, hlsSource, rewriteHls } from "./hls.mjs";
 
 export function createApp({
   dataDir = process.env.DATA_DIR || path.resolve("data"),
+  mediaBackendKey = process.env.MEDIA_BACKEND_KEY,
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -46,6 +48,8 @@ export function createApp({
     }
     next();
   });
+  if (mediaBackendKey)
+    app.use("/api", relayAuth(mediaBackendKey));
   app.use(express.json({ limit: "2mb" }));
   const limits = new Map();
   app.use("/api", (req, res, next) => {

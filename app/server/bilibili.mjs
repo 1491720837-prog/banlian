@@ -1,6 +1,10 @@
+import { mixinKey, signWbi } from "./wbi.mjs";
 const API = "https://api.bilibili.com/";
 const HEADERS = {
-  "User-Agent": "Mozilla/5.0",
+  "User-Agent":
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  Accept: "application/json, text/plain, */*",
+  "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
   Referer: "https://www.bilibili.com/",
 };
 export class SourceError extends Error {
@@ -19,12 +23,34 @@ export function parseInput(input) {
     throw new SourceError("分 P 编号不正确");
   return { bvid: match[0], page };
 }
-async function api(path, params) {
+async function rawApi(path, params) {
   const res = await fetch(API + path + "?" + new URLSearchParams(params), {
-    headers: HEADERS,
+    headers: {
+      ...HEADERS,
+      Referer: params.bvid
+        ? `https://www.bilibili.com/video/${params.bvid}/`
+        : HEADERS.Referer,
+    },
     signal: AbortSignal.timeout(15000),
   });
-  if (!res.ok) throw new SourceError("B 站暂时无法连接，请稍后重试", 502);
+  if (!res.ok) {
+    console.error(
+      "bilibili-upstream",
+      JSON.stringify({
+        path,
+        status: res.status,
+        server: res.headers.get("server"),
+        contentType: res.headers.get("content-type"),
+      }),
+    );
+    await res.body?.cancel();
+    const error = new SourceError(
+      `云端连接 B 站失败（HTTP ${res.status}），请稍后重试或使用原站`,
+      502,
+    );
+    error.upstreamStatus = res.status;
+    throw error;
+  }
   const json = await res.json();
   if (json.code !== 0)
     throw new SourceError(
@@ -33,6 +59,62 @@ async function api(path, params) {
         : `B 站暂时无法提供该视频（${json.code}），请稍后重试`,
     );
   return json.data;
+}
+let publicKey;
+async function wbiKey() {
+  if (!publicKey || publicKey.until < Date.now()) {
+    const promise = (async () => {
+      const r = await fetch(API + "x/web-interface/nav", {
+        headers: HEADERS,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) {
+        console.error(
+          "bilibili-upstream",
+          JSON.stringify({ path: "x/web-interface/nav", status: r.status }),
+        );
+        await r.body?.cancel();
+        throw new SourceError("云端暂时无法读取 B 站公开视频接口", 502);
+      }
+      const body = await r.json(),
+        images = body.data?.wbi_img;
+      if (!images) throw new SourceError("B 站暂未提供公开视频接口参数", 502);
+      return mixinKey(images.img_url, images.sub_url);
+    })();
+    publicKey = { promise, until: Date.now() + 30000 };
+  }
+  return publicKey.promise;
+}
+async function api(path, params) {
+  try {
+    return await rawApi(path, params);
+  } catch (error) {
+    // Try the public web client's signed protocol once, without visitor cookies.
+    if (error.upstreamStatus !== 412) throw error;
+    const signedPath =
+      path === "x/web-interface/view"
+        ? "x/web-interface/wbi/view/detail"
+        : path === "x/player/playurl"
+          ? "x/player/wbi/playurl"
+          : null;
+    if (!signedPath) throw error;
+    try {
+      const result = await rawApi(
+        signedPath,
+        signWbi(
+          path === "x/web-interface/view"
+            ? { ...params, platform: "web" }
+            : params,
+          await wbiKey(),
+        ),
+      );
+      if (path === "x/web-interface/view" && !result?.View?.pages)
+        throw new Error("Missing signed metadata");
+      return path === "x/web-interface/view" ? result.View : result;
+    } catch {
+      throw error;
+    }
+  }
 }
 export async function expandInput(input) {
   const short = String(input).match(/https?:\/\/b23\.tv\/[0-9A-Za-z]+/);

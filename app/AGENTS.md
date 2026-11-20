@@ -2,6 +2,12 @@
 
 ## Product decisions
 
+### v0.3.2 user amendments
+
+- Phone landscape and explicit phone/iPad fullscreen must fill the available viewport. Hide both timelines initially; tap to reveal and auto-hide after 3.5 seconds. Controls overlay the picture, never reserve stage height.
+- Request landscape orientation; use CSS immersion when native element fullscreen is unavailable. Safari may still require manual device rotation. Preserve the same two video elements and independent positions. Explicit exit must not immediately auto-enter again.
+- Production Bilibili calls returned HTTP 412. Do not report cloud playback fixed until production source and Range checks pass. An authenticated alternate cloud video backend can be configured; never use the user's computer as that backend.
+
 ### v0.2.0 user amendments
 
 - The add screen must be queue-first: link field plus two queue tabs, then covers/titles, drag sorting and small resume chips. No marketing copy, large placeholder cover or separate continue card.

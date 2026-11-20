@@ -1,6 +1,13 @@
 # Design QA · 沉浸播放
 
-final result: passed (local browser UI; cloud and actual devices have separate verification)
+final result: blocked (production sources and continuous playback; local fullscreen layout checks passed)
+
+## v0.3.2 最新状态 · 2026-11-20
+
+- 按用户要求，全屏与手机横屏的控制条默认隐藏、点击浮现、3.5 秒收起；视频区域与视口同高，不为进度条预留高度。截图见 `output/playwright/v032-phone-fullscreen-hidden.png`、`v032-phone-fullscreen-controls.png`、`v032-ipad-fallback-hidden.png`、`v032-ipad-fallback-controls.png`，已查看实际截图。
+- 原生全屏与明确模拟浏览器拒绝的 CSS 兼容检查均通过；自动方向锁定仍以设备支持为准。
+- 当前生产 B 站元信息接口 HTTP 412，添加/播放未修复；不能以布局检查通过替代来源恢复。
+- 本轮桌面持续播放补测在全屏之前已时钟停滞，不能宣称连续播放验收。具体记录见 `docs/verification-v032.md`。此前通过记录保留为历史结果。
 
 ## v0.3.0 最新状态 · 2026-11-20
 

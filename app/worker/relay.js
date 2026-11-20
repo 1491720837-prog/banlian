@@ -1,0 +1,54 @@
+import { SourceError } from "../server/bilibili.mjs";
+import { publicUrl } from "./sources.js";
+export function isMediaRoute(path) {
+  return (
+    path === "/api/resolve" ||
+    path === "/api/direct" ||
+    path === "/api/direct/playback" ||
+    /^\/api\/(?:playback|stream|cover)\/BV[0-9A-Za-z]{10}$/.test(path) ||
+    /^\/api\/mango\/(?:playback|cover)\/\d{1,14}$/.test(path) ||
+    /^\/api\/hls\/[\w-]+$/.test(path)
+  );
+}
+export async function forwardMedia(request, env) {
+  const base = publicUrl(env.MEDIA_BACKEND_URL);
+  if (
+    base.pathname !== "/" ||
+    base.search ||
+    !/^[a-f0-9]{64}$/.test(env.MEDIA_BACKEND_KEY || "")
+  )
+    throw new SourceError("视频后端配置不完整", 503);
+  const source = new URL(request.url),
+    url = new URL(source.pathname + source.search, base);
+  if (url.origin === source.origin) throw new SourceError('视频后端不能指向自身',503);
+  if (!isMediaRoute(source.pathname))
+    throw new SourceError("不支持这个视频接口", 404);
+  const headers = new Headers({ "X-Banlian-Relay-Key": env.MEDIA_BACKEND_KEY });
+  for (const h of ["accept", "content-type", "range"])
+    if (request.headers.has(h)) headers.set(h, request.headers.get(h));
+  // Visitor login cookies, sync credentials and account identity never leave Sites.
+  const upstream = await fetch(url, {
+    method: request.method,
+    headers,
+    body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
+    redirect: "manual",
+    signal: request.signal,
+    duplex: "half",
+  });
+  if (upstream.status >= 300 && upstream.status < 400) {
+    await upstream.body?.cancel();
+    throw new SourceError("视频后端出现不支持的跳转", 502);
+  }
+  const output = new Headers({ "Cache-Control": "no-store" });
+  for (const h of [
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+  ])
+    if (upstream.headers.has(h)) output.set(h, upstream.headers.get(h));
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: output,
+  });
+}

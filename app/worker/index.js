@@ -1,3 +1,5 @@
+import { isMediaRoute, forwardMedia } from "./relay.js";
+import { probeBilibili } from "./diagnostics.js";
 import {
   getMetadata,
   getStream,
@@ -100,7 +102,7 @@ async function api(request, env) {
       ok: true,
       runtime: "cloud",
       storage: !!env.BUCKET,
-      version: "0.3.0",
+      version: "0.3.2",
     });
   if (p === "/api/sync" && ["GET", "PUT"].includes(method)) {
     const key = request.headers.get("authorization")?.replace(/^Bearer /, "");
@@ -115,6 +117,8 @@ async function api(request, env) {
       return json({ error: "同步数据格式不正确" }, 400);
     return json(await saveRoom(env.BUCKET, filename, state));
   }
+  if (env.MEDIA_BACKEND_URL && isMediaRoute(p))
+    return forwardMedia(request, env);
   if (p === "/api/resolve" && method === "POST")
     return json(await resolveSource((await body(request)).url));
   if (p === "/api/direct/playback" && method === "POST") {
@@ -236,10 +240,20 @@ async function api(request, env) {
   return null;
 }
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
       let response;
       const path = new URL(request.url).pathname;
+      if (
+        path.startsWith("/api/playback/") &&
+        request.headers.has("oai-authenticated-user-id") &&
+        ctx?.waitUntil
+      )
+        ctx.waitUntil(
+          probeBilibili(env).catch(() =>
+            console.error("bilibili-connectivity", "probe-failed"),
+          ),
+        );
       if (path.startsWith("/api/")) {
         response = await api(request, env);
         if (!response) response = json({ error: "接口不存在" }, 404);

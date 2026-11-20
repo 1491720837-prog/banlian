@@ -49,6 +49,7 @@ export const Player = forwardRef(function Player(
     onProgress,
     onEnded,
     onPlaying,
+    onSurfaceTap,
   },
   ref,
 ) {
@@ -279,11 +280,14 @@ export const Player = forwardRef(function Player(
             setError("视频源暂时无法播放，请重试或打开原链接");
           }
         }}
-        onClick={() =>
-          video.current?.paused
-            ? play()
-            : ((wanted.current = false), video.current.pause())
-        }
+        onClick={() => {
+          if (onSurfaceTap) return onSurfaceTap();
+          if (video.current?.paused) play();
+          else {
+            wanted.current = false;
+            video.current.pause();
+          }
+        }}
       />
       {!playing && !busy && !error && (
         <button
