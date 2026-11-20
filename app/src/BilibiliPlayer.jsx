@@ -47,8 +47,10 @@ export const BilibiliPlayer = forwardRef(function BilibiliPlayer(
     bvid: item.bvid,
     p: String(item.page),
     t: String(Math.floor(opened?.position || 0)),
-    autoplay: "1",
-    muted: opened?.muted ? "1" : "0",
+    // The mobile embed parses only "true" as true. Preserve tap-to-start
+    // for mobile audible playback, where autoplay can be blocked.
+    autoplay: opened?.muted ? "true" : "1",
+    muted: opened?.muted ? "true" : "false",
     danmaku: "0",
   });
   return (

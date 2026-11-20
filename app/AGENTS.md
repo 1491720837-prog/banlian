@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.3.9: Bilibili's desktop external player accepts 1/0, but its mobile redirect's boolean parser requires "true". Preserve string booleans for mute and use "true" for autoplay when the user chooses silent start. Do not change mobile audible tap-to-start. This controls startup only, never a live volume slider.
+
 - v0.3.8: Allow a user-selected MP4 for the current Bilibili course. Store it in browser IndexedDB keyed to the course, use the native slider, and never upload its bytes. The linked Bilibili item and bookmark remain in sync; other devices need their own copy. Do not present embedded start mute as a reliable live volume control.
 
 - v0.3.7: Report which user-requested capabilities work, which are limited and why the chosen approach has those limits before presenting instructions. Bilibili sound preferences apply only the next time a video is opened and must never restart current playback. The verified publisher MP4 for BV1GQgg6yEy5 is a separate queue item that supports direct playback control.
