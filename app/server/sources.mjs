@@ -104,6 +104,20 @@ export async function resolveSource(input) {
   }
   const u = new URL(source.url),
     sourceId = createHash("sha256").update(u.href).digest("hex").slice(0, 24);
+  if (/(^|\.)mgtv\.com$/i.test(u.hostname)) {
+    const { mangoVideoId, mangoMetadata, mangoProgram } = await import(
+      "./mango.mjs"
+    );
+    const id = mangoVideoId(u.href);
+    if (id) {
+      const { _picture, ...v } = await mangoMetadata(id);
+      return v;
+    }
+    if (/^\/act\//.test(u.pathname)) {
+      const program = await mangoProgram(u.href);
+      if (program) return program;
+    }
+  }
   if (source.provider === "direct") {
     const r = await requestPublic(u.href, { Range: "bytes=0-31" });
     const valid =

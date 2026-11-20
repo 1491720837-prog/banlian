@@ -14,6 +14,13 @@ import {
 } from "./bilibili.mjs";
 import { emptyState, mergeState, validateState } from "./model.mjs";
 import { resolveSource, publicUrl, requestPublic } from "./sources.mjs";
+import {
+  mangoMetadata,
+  mangoStream,
+  MANGO_HEADERS,
+  readLimited,
+} from "./mango.mjs";
+import { hlsGrant, hlsSource, rewriteHls } from "./hls.mjs";
 
 export function createApp({
   dataDir = process.env.DATA_DIR || path.resolve("data"),
@@ -42,7 +49,11 @@ export function createApp({
   app.use(express.json({ limit: "2mb" }));
   const limits = new Map();
   app.use("/api", (req, res, next) => {
-    if (req.path.startsWith("/stream/") || req.path.startsWith("/cover/"))
+    if (
+      req.path.startsWith("/stream/") ||
+      req.path.startsWith("/cover/") ||
+      req.path.startsWith("/hls/")
+    )
       return next();
     const key = req.socket.remoteAddress,
       now = Date.now();
@@ -59,6 +70,67 @@ export function createApp({
     next();
   });
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
+  app.get("/api/mango/playback/:id", async (req, res) => {
+    const media = await mangoStream(req.params.id, req.query.refresh === "1");
+    res.json({
+      url: hlsGrant(media.url),
+      type: "hls",
+      duration: media.duration,
+      quality: media.quality,
+    });
+  });
+  app.get("/api/mango/cover/:id", async (req, res) => {
+    const meta = await mangoMetadata(req.params.id);
+    const url = publicUrl(meta._picture);
+    if (!/(^|\.)(hitv|mgtv)\.com$/.test(url.hostname))
+      throw new SourceError("封面来源暂不支持");
+    const upstream = await requestPublic(url.href, MANGO_HEADERS);
+    if (
+      upstream.statusCode !== 200 ||
+      !/^image\/(jpeg|png|webp)/.test(upstream.headers["content-type"] || "")
+    ) {
+      upstream.destroy();
+      throw new SourceError("封面加载失败");
+    }
+    res.setHeader("Content-Type", upstream.headers["content-type"]);
+    res.setHeader("Cache-Control", "public,max-age=3600");
+    await pipeline(upstream, res);
+  });
+  app.get("/api/hls/:token", async (req, res) => {
+    const url = hlsSource(req.params.token),
+      c = new AbortController();
+    res.on("close", () => c.abort());
+    const headers = { ...MANGO_HEADERS };
+    if (req.headers.range) {
+      if (!/^bytes=\d*-\d*$/.test(req.headers.range))
+        return res.status(416).end();
+      headers.Range = req.headers.range;
+    }
+    const upstream = await requestPublic(url, headers, c.signal);
+    if (![200, 206, 416].includes(upstream.statusCode)) {
+      upstream.destroy();
+      throw new SourceError("视频分段读取失败，请重试", 502);
+    }
+    if (
+      /\.m3u8(?:[?#]|$)/i.test(url) ||
+      /mpegurl/i.test(upstream.headers["content-type"] || "")
+    ) {
+      const text = rewriteHls(await readLimited(upstream), url);
+      res.setHeader("Content-Type", "application/vnd.apple.mpegurl");
+      return res.send(text);
+    }
+    res.status(upstream.statusCode);
+    for (const h of ["content-length", "content-range", "accept-ranges"])
+      if (upstream.headers[h]) res.setHeader(h, upstream.headers[h]);
+    res.setHeader(
+      "Content-Type",
+      upstream.headers["content-type"]?.startsWith("video/")
+        ? upstream.headers["content-type"]
+        : "application/octet-stream",
+    );
+    res.setHeader("Content-Disposition", "inline");
+    await pipeline(upstream, res);
+  });
   app.post("/api/resolve", async (req, res) => {
     res.json(await resolveSource(req.body.url));
   });

@@ -1938,3 +1938,26 @@ h1 {
     height: 50px;
   }
 }
+.program-picker {
+  margin-top: 16px;
+}
+.program-picker label {
+  font-size: 13px;
+}
+.program-picker select {
+  width: 100%;
+  max-width: 100%;
+  padding: 12px 8px;
+  border: 1px solid #ffffff30;
+  background: #302c2d;
+  border-radius: 8px;
+  color: #f7e8d6;
+  font-size: 13px;
+}
+.program-picker a {
+  display: inline-block;
+  margin-top: 9px;
+  font-size: 11px;
+  color: #c5a173;
+  line-height: 1.7;
+}

@@ -11,3 +11,6 @@ app/playwright-report/
 .playwright-cli/
 app/output/playwright/*
 !app/output/playwright/*.png
+
+.wrangler/
+.dev.vars

@@ -7,14 +7,14 @@
 - The add screen must be queue-first: link field plus two queue tabs, then covers/titles, drag sorting and small resume chips. No marketing copy, large placeholder cover or separate continue card.
 - Both queues resume their own saved position by default. Reordering must preserve selections and bookmarks.
 - Support touch pinch/move and free corner resize on the inset. Keep independent playback speed for each track (0.5/0.75/1/1.25/1.5/2/3).
-- Clearly distinguish playable media sources from web bookmarks. MangoTV web links currently open at the original site; do not imply dual-play support or fabricate progress.
+- Clearly distinguish playable media sources from web bookmarks. MangoTV public episodes can use the experimental HLS adapter; programme topics require explicit episode selection. VIP/encrypted sources stay on the original site.
 - The user explicitly requires each completed change to be committed and pushed to their private GitHub repository. Maintain CHANGELOG.md, semantic version and Git tags; do not rewrite history or commit sync keys.
 
 - The user selected `docs/design-reference.png`: dark graphite surfaces, warm amber actions, large learning video and a movable exercise inset.
 - This is now a functional personal application for Android phones and iPad. Preserve two independent queues and real media positions; never estimate watched time from elapsed wall time.
 - Keep all original exercise audio. Do not introduce countdown extraction or synthesized replacement prompts.
 - Either queue may finish while the other keeps playing. There is no fixed one-hour cutoff or automatic exercise loop.
-- The Node server is required for the media adapter and persistent cross-device sync. The preserved Sites Worker is a template packaging artifact, not a complete production backend.
+- v0.3.0: The user requires independent operation with the computer off and devices on other networks. Production uses the complete Sites Worker plus R2 conditional JSON writes; Node is an optional local development backend. Never present localhost or a LAN address as the daily-use solution.
 - Do not commit `data/`, sync keys, browser profiles or `.playwright-cli/` artifacts. Document actual-device verification separately from desktop browser viewport tests.
 
 Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
@@ -23,4 +23,4 @@ Before making substantial visual changes, use the Product Design plugin's `get-c
 
 When implementing from a selected generated mock, treat that image as the source of truth for layout, component anatomy, density, spacing, color, typography, visible content, and hierarchy.
 
-Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.
+Build app UI in `src/`. Maintain `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` as the production Sites backend and packaging pipeline. The user’s cloud requirement authorizes replacing the former static-only Worker. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.

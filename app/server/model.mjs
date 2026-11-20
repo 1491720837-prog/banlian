@@ -109,6 +109,12 @@ export function nextInQueue(state, kind, id) {
   return null;
 }
 function validSource(item) {
+  if (item.provider === "mango")
+    return (
+      /^[a-f0-9]{24}$/.test(item.sourceId) &&
+      /^\d{1,14}$/.test(item.videoId) &&
+      /^https:\/\/(?:www\.|w\.|m\.)?mgtv\.com\/[bv]\//.test(item.source)
+    );
   if (!item.provider || item.provider === "bilibili")
     return (
       /^BV[0-9A-Za-z]{10}$/.test(item.bvid) &&

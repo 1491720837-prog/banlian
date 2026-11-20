@@ -559,6 +559,8 @@ export function App() {
 }
 
 function Composer({ kind, onAdd, notify }) {
+  const [program, setProgram] = useState(null),
+    [episode, setEpisode] = useState("");
   const [input, setInput] = useState(""),
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
@@ -566,6 +568,10 @@ function Composer({ kind, onAdd, notify }) {
   useEffect(() => () => controller.current?.abort(), []);
   const add = async (e) => {
     e.preventDefault();
+    if (program && !episode) {
+      setError("请先选择一期");
+      return;
+    }
     controller.current?.abort();
     const c = new AbortController();
     controller.current = c;
@@ -575,12 +581,19 @@ function Composer({ kind, onAdd, notify }) {
       const r = await fetch("/api/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: input.trim() }),
+        body: JSON.stringify({ url: program ? episode : input.trim() }),
         signal: c.signal,
       });
       const value = await r.json();
       if (!r.ok) throw new Error(value.error || "链接识别失败");
+      if (value.provider === "mango-program") {
+        setProgram(value);
+        setEpisode("");
+        return;
+      }
       onAdd(value, kind, false);
+      setProgram(null);
+      setEpisode("");
       setInput("");
       if (value.provider === "web")
         notify("网页链接已保存，点击条目在原站打开");
@@ -605,11 +618,13 @@ function Composer({ kind, onAdd, notify }) {
           inputMode="url"
           autoComplete="off"
           spellCheck="false"
-          placeholder="B站、MP4 / WebM 直链或网页链接"
+          placeholder="B站、芒果TV、MP4 / WebM 或网页链接"
           onChange={(e) => {
             controller.current?.abort();
             setLoading(false);
             setInput(e.target.value);
+            setProgram(null);
+            setEpisode("");
             setError("");
           }}
         />
@@ -621,6 +636,8 @@ function Composer({ kind, onAdd, notify }) {
               controller.current?.abort();
               setLoading(false);
               setInput("");
+              setProgram(null);
+              setEpisode("");
               setError("");
             }}
           >
@@ -628,6 +645,27 @@ function Composer({ kind, onAdd, notify }) {
           </IconButton>
         )}
       </div>
+      {program && (
+        <div className="program-picker">
+          <label htmlFor="mango-episode">{program.title} · 选择一期</label>
+          <select
+            id="mango-episode"
+            value={episode}
+            onChange={(e) => setEpisode(e.target.value)}
+          >
+            <option value="">请选择一期</option>
+            {program.choices.map((c) => (
+              <option key={c.videoId} value={c.source} disabled={c.locked}>
+                {c.date} {c.title}
+                {c.locked ? " · VIP / 原站观看" : ""}
+              </option>
+            ))}
+          </select>
+          <a href={program.source} target="_blank" rel="noreferrer">
+            会员期数可在芒果TV原站观看
+          </a>
+        </div>
+      )}
       <button
         type="submit"
         className="primary-button add-link-button"
@@ -638,7 +676,11 @@ function Composer({ kind, onAdd, notify }) {
         ) : (
           <Plus size={18} />
         )}{" "}
-        {loading ? "正在添加" : `加入${labels[kind]}队列`}
+        {loading
+          ? "正在添加"
+          : program
+            ? "加入选择的这一期"
+            : `加入${labels[kind]}队列`}
       </button>
       {error && (
         <p className="field-error" role="alert">

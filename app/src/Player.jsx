@@ -58,6 +58,7 @@ export const Player = forwardRef(function Player(
     last = useRef(-1),
     volumeRef = useRef(volume);
   const [src, setSrc] = useState(""),
+    [streamType, setStreamType] = useState("file"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [playing, setPlaying] = useState(false),
@@ -114,7 +115,9 @@ export const Player = forwardRef(function Player(
     fetch(
       item.provider === "direct"
         ? "/api/direct/playback"
-        : `/api/playback/${item.bvid}?p=${item.page}`,
+        : item.provider === "mango"
+          ? `/api/mango/playback/${item.videoId}?refresh=${attempt ? 1 : 0}`
+          : `/api/playback/${item.bvid}?p=${item.page}`,
       item.provider === "direct"
         ? {
             method: "POST",
@@ -131,6 +134,7 @@ export const Player = forwardRef(function Player(
       })
       .then((j) => {
         if (!disposed) {
+          setStreamType(j.type || "file");
           setSrc(j.url);
           setError("");
         }
@@ -147,7 +151,49 @@ export const Player = forwardRef(function Player(
       const el = video.current;
       el?.pause();
     };
-  }, [item.bvid, item.page, item.source, item.provider, attempt]);
+  }, [item.bvid, item.page, item.videoId, item.source, item.provider, attempt]);
+  useEffect(() => {
+    if (!src || streamType !== "hls") return;
+    const el = video.current;
+    let hls,
+      disposed = false;
+    if (el.canPlayType("application/vnd.apple.mpegurl")) el.src = src;
+    else
+      import("hls.js")
+        .then(({ default: Hls }) => {
+          if (disposed) return;
+          if (!Hls.isSupported()) {
+            setBusy(false);
+            setError("当前浏览器暂不支持这类视频，请使用原站播放");
+            return;
+          }
+          hls = new Hls({
+            maxBufferLength: 30,
+            startPosition: initial.current || -1,
+          });
+          hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (data.fatal) {
+              setBusy(false);
+              setError("芒果视频连接中断，请重试获取新的播放地址");
+            }
+          });
+          hls.on(Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(src));
+          hls.attachMedia(el);
+        })
+        .catch(() => {
+          if (!disposed) {
+            setBusy(false);
+            setError("播放器加载失败，请重试");
+          }
+        });
+    return () => {
+      disposed = true;
+      hls?.destroy();
+      el.pause();
+      el.removeAttribute("src");
+      el.load();
+    };
+  }, [src, streamType]);
   useEffect(() => {
     if (video.current) {
       video.current.playbackRate = rate;
@@ -177,13 +223,15 @@ export const Player = forwardRef(function Player(
     <div className={`video-surface ${playing ? "is-playing" : ""}`}>
       <video
         ref={video}
-        src={src || undefined}
+        src={streamType === "hls" ? undefined : src || undefined}
         poster={item.cover}
         playsInline
         preload="metadata"
         aria-label={item.title}
         onLoadedMetadata={() => {
           const el = video.current;
+          el.playbackRate = rate;
+          el.defaultPlaybackRate = rate;
           if (initial.current > 0)
             el.currentTime = Math.min(
               initial.current,
@@ -259,6 +307,8 @@ export const Player = forwardRef(function Player(
             <button
               className="small-button"
               onClick={() => {
+                initial.current =
+                  video.current?.currentTime || progress?.position || 0;
                 setError("");
                 setSrc("");
                 setAttempt((x) => x + 1);

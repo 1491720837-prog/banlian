@@ -1,8 +1,14 @@
 # Design QA · 沉浸播放
 
-final result: blocked
+final result: passed (local browser UI; cloud and actual devices have separate verification)
 
-## v0.2.0 最新状态 · 2026-11-20
+## v0.3.0 最新状态 · 2026-11-20
+
+- 手机专题选期截图：`output/playwright/v030-mango-phone-picker.png`，平板实际正片与小窗：`v030-mango-ipad-player.png`、`v030-mango-ipad-dual.png`。已查看实际截图，深色/琥珀色、两路独立控制与主次画面保持。
+- 本地 Workers + Chrome 中，芒果正片与 B 站课程同时真实推进：107.404→110.407 秒、2.764→5.767 秒，解码帧增加，无错误。该复测通过解除此前本地持续播放检查的阻塞。
+- 安卓/iPad 真机有声、云端来源连通性仍单独验收；不把本地结果当作云端或真机通过。
+
+## v0.2.0 历史状态 · 2026-11-20
 
 本次视觉变更以用户最新要求为准：添加页去掉营销/预览卡，直接呈现两个队列与续播小标签；新增手势与独立倍速。旧版「沉浸播放」设计板仍是颜色与播放器结构参考，不再要求恢复已被用户明确移除的添加页布局。
 

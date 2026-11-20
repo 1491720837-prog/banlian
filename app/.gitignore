@@ -1,0 +1,15 @@
+node_modules/
+dist/
+data/
+.wrangler/
+.playwright-cli/
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+.dev.vars
+.DS_Store
+*.log
+output/playwright/*
+!output/playwright/*.png

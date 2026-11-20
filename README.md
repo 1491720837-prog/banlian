@@ -2,7 +2,9 @@
 
 一边锻炼，一边听好内容。适配安卓手机与 iPad 的双队列播放器，采用深色「沉浸播放」设计。
 
-当前版本 **v0.2.0**。[版本记录](CHANGELOG.md) · [安卓/iPad 打开与安装](app/docs/install.md)
+当前版本 **v0.3.0**。[版本记录](CHANGELOG.md) · [安卓/iPad 打开与安装](app/docs/install.md)
+
+正式云端网址：[打开伴练](https://banlian.flowerymidge4.chatgpt.site/)。发布状态见 [云端记录](app/docs/cloud-release.md)。手机/iPad 无需开发电脑保持开机。
 
 ![平板布局的实际浏览器截图](app/output/playwright/v020-ipad-pinch.png)
 
@@ -45,7 +47,9 @@ npm start
 
 也可以在 `app/` 下构建并运行 Node 服务。环境变量：`PORT`（默认 8787）、`DATA_DIR`（默认当前目录的 data）。数据目录需要持久存储与定期备份；不应提交到 Git。
 
-GitHub 仓库只保存代码。**此版本需要 Node 后端，不能直接用 GitHub Pages 或仅静态托管代替。** 模板保留了 Sites 的静态打包入口，但其 Worker 不包含本项目的媒体与同步 API；未经后端移植不能作为完整部署。
+GitHub 仓库保存私有源码。正式云端使用 Sites 的完整 Worker 后端与 R2 持久存储，包含视频解析、分段转发和进度同步。Node/Docker 仍用于本地开发或自行托管。GitHub Pages 不能代替这些后端接口。
+
+Worker 构建由 esbuild 将共享业务模块打包为 dist/server/index.js，网络层改用 Workers fetch；运行时 MEDIA_KEY 为 Sites 中的秘密环境变量，不能提交到仓库。R2 绑定名 BUCKET，数据使用按账户和同步码哈希得到的键，条件写入合并并发更新。
 
 ## 在手机和 iPad 上使用
 
@@ -64,7 +68,7 @@ GitHub 仓库只保存代码。**此版本需要 Node 后端，不能直接用 G
 - 当前样本返回 MP4、画质编号 16（低清）。画面清晰度由公开源决定，界面使用原视频封面，不把封面当作已播放证据。
 - 后端仅转发认可的媒体域名，不提供任意 URL 代理；支持 Range 分段请求，不将整段视频写入服务器磁盘。
 - 视频流量经过服务端，部署需要足够带宽。无公网服务时，手机不能在外网访问开发电脑。
-- 芒果 TV 等网页条目目前仅支持原站打开，尚未适配站内双播。MP4/WebM 直链需公开可读、未过期且编码受当前浏览器支持；不支持内网地址、HLS 清单、登录 Cookie、会员或 DRM 来源。
+- 芒果 TV 公开单期支持实验性 HLS 播放；专题页先选择具体一期，会员/加密来源使用原站。已核验《后会友期》第 5 期上 4096 秒、411 段 HLS。其他网站仍作为网页收藏。公开 MP4/WebM 直链需未过期且编码受浏览器支持，不接收登录 Cookie。
 - 所有进度来自媒体元素的实际播放位置，不按页面停留时间估算；生成/加入队列不会把内容标记为已观看。
 - 两路音频原样混合，不自动识别教练讲话、不替换倒数声。iPad 和安卓真机的同时有声、蓝牙中断、锁屏恢复仍需针对实际设备验收；不承诺锁屏后台双视频播放。
 - 应用外壳可以缓存，视频需要联网。本版本不包含视频上传、离线下载、MP4 合成导出或原生 APK。
@@ -73,7 +77,7 @@ GitHub 仓库只保存代码。**此版本需要 Node 后端，不能直接用 G
 
 `npm test` 覆盖独立进度、队列接续、重播、重排、同步冲突与访问校验。`node scripts/smoke.mjs` 对正在运行的服务检查本次三个真实 B 站样本的元信息、播放解析、MP4 Range 和封面（需要网络）。可通过 `BASE_URL` 指定服务地址。
 
-v0.1.0 核验见 `app/docs/verification.md`，v0.2.0 核验见 `app/docs/verification-v020.md`，界面核验见 `app/design-qa.md`。未验证项会明确标出，不以构建成功代替浏览器或真机验收。
+云端部署及其网络验证见 `app/docs/cloud-release.md`，本次功能核验见 `app/docs/verification-v030.md`。v0.1.0 核验见 `app/docs/verification.md`，v0.2.0 核验见 `app/docs/verification-v020.md`，界面核验见 `app/design-qa.md`。未验证项会明确标出，不以构建成功代替浏览器或真机验收。
 
 ## 结构
 
