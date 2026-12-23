@@ -13,7 +13,7 @@ export function useImmersive(panel, visible) {
     timer.current = setTimeout(() => {
       if (
         !interacting.current &&
-        !panel.current?.querySelector(".queue-drawer")
+        !panel.current?.querySelector(".queue-panel:not([hidden]),.video-popover,dialog[open]")
       ) {
         setControlsVisible(false);
         const focused = document.activeElement;
@@ -102,7 +102,7 @@ export function useImmersive(panel, visible) {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const key = (e) => {
-      if (e.key === "Escape") exit();
+      if (e.key === "Escape" && !e.defaultPrevented && !panel.current?.querySelector(".queue-panel:not([hidden]),.video-popover,dialog[open]")) exit();
       else if (e.key === "Tab") reveal();
     };
     window.addEventListener("keydown", key);
@@ -111,7 +111,7 @@ export function useImmersive(panel, visible) {
       window.removeEventListener("keydown", key);
       clearTimeout(timer.current);
     };
-  }, [fullscreen, exit, reveal]);
+  }, [fullscreen, exit, reveal, panel]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return {
     fullscreen,

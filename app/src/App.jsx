@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowsOut,
   ArrowsIn,
@@ -11,6 +12,7 @@ import {
   Copy,
   Devices,
   DotsSix,
+  DotsThree,
   ListBullets,
   Pause,
   Play,
@@ -38,6 +40,7 @@ import { useImmersive } from "./useImmersive.js";
 import { formatTime, useSession } from "./session.js";
 
 const labels = { content: "内容", course: "课程" };
+const compactQueueQuery = "(max-width: 767px), (max-width: 1000px) and (max-height: 600px)";
 const caoyuanDirect =
   "https://oss.cyzone.cn/2026/0820/ecc3b5922d1889fa586bda4eec17b10d.mp4";
 function usePrefs() {
@@ -99,12 +102,10 @@ export function App() {
   const { state, stateRef, dispatch, syncKey, syncStatus, join, sync } =
     useSession();
   const [prefs, changePrefs] = usePrefs();
-  const [tab, setTab] = useState(() =>
-      window.matchMedia("(min-width: 768px)").matches ? "play" : "add",
-    ),
-    [queueKind, setQueueKind] = useState("course"),
-    [queueOpen, setQueueOpen] = useState(false),
-    [addKind, setAddKind] = useState("content"),
+  const [compact, setCompact] = useState(() => matchMedia(compactQueueQuery).matches);
+  const [queueKind, setQueueKind] = useState("content"),
+    [queueOpen, setQueueOpen] = useState(() => !matchMedia(compactQueueQuery).matches),
+    [addExpanded, setAddExpanded] = useState(false),
     [syncOpen, setSyncOpen] = useState(false);
   const [playing, setPlaying] = useState({ content: false, course: false }),
     [intent, setIntent] = useState({ content: false, course: false });
@@ -113,12 +114,36 @@ export function App() {
   const [loadingAlternative, setLoadingAlternative] = useState(false);
   const controls = useRef({}),
     stage = useRef(null),
-    playerPanel = useRef(null),
+    shell = useRef(null),
+    queueToggle = useRef(null),
+    queueClose = useRef(null),
+    queueBeforeFullscreen = useRef(null),
+    sheetSwipeStart = useRef(null),
     messageTimer = useRef(null),
     courseFileInput = useRef(null),
     fileTarget = useRef(null);
-  const immersive = useImmersive(playerPanel, tab === "play");
+  const immersive = useImmersive(shell, true);
   const { fullscreen, controlsVisible } = immersive;
+  useEffect(() => {
+    const query = matchMedia(compactQueueQuery);
+    const update = () => setCompact(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  useLayoutEffect(() => {
+    if (fullscreen) {
+      queueBeforeFullscreen.current = queueOpen;
+      setQueueOpen(false);
+    } else if (queueBeforeFullscreen.current !== null) {
+      setQueueOpen(queueBeforeFullscreen.current);
+      queueBeforeFullscreen.current = null;
+    }
+    // The queue's presentation on entering/exiting fullscreen is independent
+    // of the user's subsequent queue toggles while fullscreen is active.
+  }, [fullscreen]);
+  useEffect(() => {
+    if (compact && queueOpen) queueClose.current?.focus();
+  }, [compact, queueOpen]);
   const current = Object.fromEntries(
     ["content", "course"].map((k) => [
       k,
@@ -179,14 +204,34 @@ export function App() {
       setPlaying((p) => ({ ...p, [kind]: false }));
       dispatch({ type: "select", kind, id });
     }
-    setTab("play");
+    if (compact) closeQueue();
+  };
+  const closeQueue = () => {
     setQueueOpen(false);
+    setAddExpanded(false);
+    if (fullscreen) immersive.reveal();
+    requestAnimationFrame(() => queueToggle.current?.focus());
   };
-  const showQueue = (kind) => {
-    setQueueKind(kind);
+  const showQueue = (kind, expandAdd = false) => {
+    if (kind && kind !== queueKind) {
+      setQueueKind(kind);
+      setAddExpanded(false);
+    }
     setQueueOpen(true);
-    setTab("play");
+    if (expandAdd) setAddExpanded(true);
+    if (fullscreen) immersive.reveal();
   };
+  useEffect(() => {
+    if (!queueOpen) return;
+    const escape = (e) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !e.target.closest?.("dialog")) {
+        e.preventDefault();
+        closeQueue();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [queueOpen, fullscreen]);
   const toggleAll = () => {
     const pause = Object.values(playing).some(Boolean);
     for (const k of ["content", "course"])
@@ -203,7 +248,6 @@ export function App() {
       setIntent((v) => ({ ...v, [kind]: !!now }));
     }
     dispatch({ type: "add", item, kind, now });
-    if (now) setTab("play");
     notify(`已加入${labels[kind]}队列${now ? "，准备播放" : ""}`);
   };
   const chooseCourseFile = () => {
@@ -291,17 +335,17 @@ export function App() {
     dispatch({ type: "remove", kind, id });
     notify("已从队列移除，观看进度仍保留");
   };
-  const hasEmbed = ["content", "course"].some(isEmbedded);
-  const hasNative = ["content", "course"].some(
+  const bothNative = ["content", "course"].every(
     (kind) => current[kind] && !isEmbedded(kind),
   );
   const both = !!current.content && !!current.course,
     mainKind = both ? prefs.main : current.content ? "content" : "course";
   return (
     <main
-      className={`app-shell mobile-${tab} ${fullscreen ? "immersive-active" : ""}`}
+      className={`app-shell ${fullscreen ? "immersive-active" : ""}`}
+      ref={shell}
     >
-      <header className="app-header">
+      <header className="app-header" inert={compact && queueOpen ? true : undefined}>
         <Brand />
         <div className="header-actions">
           <span
@@ -326,44 +370,103 @@ export function App() {
           </button>
         </div>
       </header>
-      <div className="workspace">
-        <aside className="composer-panel">
-          <h1>我的队列</h1>
-          <div className="segmented add-kind">
-            {["content", "course"].map((k) => (
-              <button
-                key={k}
-                className={addKind === k ? "selected" : ""}
-                aria-pressed={addKind === k}
-                onClick={() => setAddKind(k)}
-              >
-                {labels[k]} <span>{state.queues[k].ids.length}</span>
-              </button>
-            ))}
-          </div>
-          <Composer kind={addKind} onAdd={add} notify={notify} />
-          <div className="queue-heading">
-            <h2>{labels[addKind]}队列</h2>
-            <span>拖动排序</span>
-          </div>
-          <Queue
-            kind={addKind}
-            state={state}
-            onSelect={switchItem}
-            onRemove={remove}
-            onReorder={(kind, ids) => dispatch({ type: "reorder", kind, ids })}
+      <div className={`workspace ${queueOpen ? "queue-is-open" : ""}`}>
+        {compact && queueOpen && (
+          <div className="queue-scrim" onClick={closeQueue} aria-hidden="true" />
+        )}
+        <aside
+          id="playback-queue"
+          className={`queue-panel ${addExpanded ? "is-adding" : ""}`}
+          hidden={!queueOpen}
+          role={compact ? "dialog" : undefined}
+          aria-label="播放队列"
+          aria-modal={compact && queueOpen ? true : undefined}
+        >
+          <div
+            className="sheet-grip"
+            aria-hidden="true"
+            onPointerDown={(e) => {
+              sheetSwipeStart.current = e.clientY;
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerUp={(e) => {
+              if (sheetSwipeStart.current !== null && e.clientY - sheetSwipeStart.current > 44)
+                closeQueue();
+              sheetSwipeStart.current = null;
+            }}
+            onPointerCancel={() => { sheetSwipeStart.current = null; }}
           />
+          <div className="drawer-header">
+            <div className="segmented">
+              {["content", "course"].map((kind) => (
+                <button
+                  key={kind}
+                  className={queueKind === kind ? "selected" : ""}
+                  aria-pressed={queueKind === kind}
+                  onClick={() => {
+                    if (queueKind !== kind) {
+                      setQueueKind(kind);
+                      setAddExpanded(false);
+                    }
+                  }}
+                >
+                  {labels[kind]}队列 <span>{state.queues[kind].ids.length}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              className="icon-button"
+              ref={queueClose}
+              onClick={closeQueue}
+              aria-label="关闭队列"
+              title="收起队列"
+            >
+              <X size={21} />
+            </button>
+          </div>
+          <div className="queue-scroll">
+            <Queue
+              key={queueKind}
+              kind={queueKind}
+              state={state}
+              onSelect={switchItem}
+              onRemove={remove}
+              onReorder={(kind, ids) => dispatch({ type: "reorder", kind, ids })}
+            />
+            <button
+              className="add-queue-button"
+              aria-expanded={addExpanded}
+              aria-controls="add-video"
+              onClick={() => setAddExpanded(!addExpanded)}
+            >
+              {addExpanded ? <X size={18} /> : <Plus size={20} />}
+              {addExpanded ? "收起添加" : `添加${labels[queueKind]}`}
+            </button>
+            {addExpanded && (
+              <div id="add-video">
+                <Composer
+                  key={queueKind}
+                  kind={queueKind}
+                  onAdd={(item, kind, now) => {
+                    add(item, kind, now);
+                    setAddExpanded(false);
+                  }}
+                  notify={notify}
+                />
+              </div>
+            )}
+          </div>
         </aside>
         <section
-          className={`player-panel ${queueOpen ? "queue-is-open" : ""} ${fullscreen ? "is-fullscreen" : ""} ${fullscreen && !controlsVisible && !queueOpen ? "immersive-controls-hidden" : ""}`}
-          ref={playerPanel}
+          className={`player-panel ${fullscreen ? "is-fullscreen" : ""} ${fullscreen && !controlsVisible && !queueOpen ? "immersive-controls-hidden" : ""}`}
+          inert={compact && queueOpen ? true : undefined}
           aria-label="伴练播放器"
           tabIndex={-1}
           onClick={(event) => {
             if (
               fullscreen &&
               !event.target.closest(
-                ".pip-toolbar,.main-video-tools,.pip-resize-corner",
+                ".pip-toolbar,.main-video-tools,.pip-resize-corner,.video-popover",
               )
             )
               immersive.reveal();
@@ -383,62 +486,47 @@ export function App() {
               fullscreen &&
               e.target.matches("button,input,select,a") &&
               !e.target.closest(
-                ".pip-toolbar,.main-video-tools,.pip-resize-corner",
+                ".pip-toolbar,.main-video-tools,.pip-resize-corner,.video-popover",
               )
             )
               immersive.reveal();
           }}
         >
-          {hasEmbed && fullscreen && !controlsVisible && !queueOpen && (
+          <div className="player-toolbar">
             <button
-              className="quiet-button embed-reveal"
-              onClick={() => immersive.reveal()}
+              ref={queueToggle}
+              className="quiet-button queue-toggle"
+              aria-label={queueOpen ? "收起播放队列" : "展开播放队列"}
+              aria-controls="playback-queue"
+              aria-expanded={queueOpen}
+              onClick={() => queueOpen ? closeQueue() : showQueue()}
             >
-              伴练控制
+              <ListBullets size={20} />
+              <span>播放队列</span>
             </button>
-          )}
-          <div
-            className="player-toolbar"
-            inert={
-              fullscreen && !controlsVisible && !queueOpen ? true : undefined
-            }
-          >
-            <span className="session-label">
-              伴练播放
-            </span>
-            <div>
-              <button
-                className="quiet-button queue-toggle"
-                aria-expanded={queueOpen}
-                onClick={() => {
-                  setQueueOpen(!queueOpen);
-                  setQueueKind("course");
-                }}
-              >
-                <ListBullets size={18} />
-                播放队列
-                <span className="count-badge">
-                  {state.queues.content.ids.length +
-                    state.queues.course.ids.length}
-                </span>
-              </button>
-              <button
-                className="quiet-button"
+            <div className="toolbar-actions">
+              {bothNative && (
+                <IconButton
+                  label={Object.values(playing).some(Boolean) ? "一起暂停" : "一起播放"}
+                  onClick={toggleAll}
+                >
+                  {Object.values(playing).some(Boolean) ? <Pause size={18} weight="fill" /> : <Play size={18} weight="fill" />}
+                </IconButton>
+              )}
+              <IconButton
+                label="画面互换"
                 disabled={!both}
                 onClick={() =>
-                  changePrefs({
-                    main: prefs.main === "content" ? "course" : "content",
-                  })
+                  changePrefs({ main: prefs.main === "content" ? "course" : "content" })
                 }
               >
-                <ArrowsLeftRight size={18} />
-                <span>画面互换</span>
-              </button>
+                <ArrowsLeftRight size={20} />
+              </IconButton>
               <IconButton
                 label={fullscreen ? "退出全屏" : "全屏观看"}
                 onClick={full}
               >
-                {fullscreen ? <ArrowsIn size={19} /> : <ArrowsOut size={19} />}
+                {fullscreen ? <ArrowsIn size={20} /> : <ArrowsOut size={20} />}
               </IconButton>
             </div>
           </div>
@@ -493,14 +581,38 @@ export function App() {
                           changePrefs({ [`${kind}Volume`]: value })
                         }
                       />
-                      {mainKind !== kind && (
-                        <button
-                          aria-label="互换大小画面"
-                          onClick={() => changePrefs({ main: kind })}
+                      {isEmbedded(kind) && (
+                        <IconButton
+                          className="video-bookmark"
+                          label={`记录${labels[kind]}进度`}
+                          onClick={() => setBookmark(current[kind])}
                         >
-                          <ArrowsLeftRight size={16} />
-                        </button>
+                          <BookmarkSimple size={17} />
+                        </IconButton>
                       )}
+                      <VideoOptions
+                        key={current[kind].id}
+                        kind={kind}
+                        embedded={isEmbedded(kind)}
+                        item={current[kind]}
+                        progress={state.progress[current[kind].id]}
+                        playing={playing[kind]}
+                        rate={prefs[`${kind}Rate`]}
+                        onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
+                        onToggle={() => controls.current[kind]?.toggle()}
+                        onSeek={(value) => controls.current[kind]?.seek(value)}
+                        onContinue={() => controls.current[kind]?.play()}
+                        onSpeedAlternative={
+                          kind === "content" &&
+                          current[kind].bvid === "BV1GQgg6yEy5" &&
+                          current[kind].page === 1
+                            ? () => openSpeedAlternative(current[kind])
+                            : undefined
+                        }
+                        loadingAlternative={loadingAlternative}
+                        onChooseFile={kind === "course" && isEmbedded(kind) ? chooseCourseFile : undefined}
+                        onRestoreEmbed={kind === "course" && courseFile.url ? restoreCourseEmbed : undefined}
+                      />
                     </div>
                     {kind === "course" && courseFile.loading ? (
                       <div className="video-surface" />
@@ -555,10 +667,7 @@ export function App() {
                 <h2>添加视频，开始伴练</h2>
                 <button
                   className="primary-button"
-                  onClick={() => {
-                    setTab("add");
-                    document.querySelector("#video-link")?.focus();
-                  }}
+                  onClick={() => showQueue(queueKind, true)}
                 >
                   <Plus size={18} />
                   添加视频
@@ -566,156 +675,8 @@ export function App() {
               </div>
             )}
           </div>
-          <div
-            className="playback-shelf"
-            inert={
-              fullscreen && !controlsVisible && !queueOpen ? true : undefined
-            }
-          >
-            {hasNative && (
-              <div className="shelf-heading">
-                <button className="quiet-button" onClick={toggleAll}>
-                  {Object.values(playing).some(Boolean) ? (
-                    <Pause weight="fill" size={17} />
-                  ) : (
-                    <Play weight="fill" size={17} />
-                  )}
-                  {hasEmbed
-                    ? Object.values(playing).some(Boolean)
-                      ? "暂停非 B 站视频"
-                      : "播放非 B 站视频"
-                    : Object.values(playing).some(Boolean)
-                      ? "一起暂停"
-                      : "一起播放"}
-                </button>
-              </div>
-            )}
-            {["content", "course"].map((kind) =>
-              isEmbedded(kind) ? (
-                <EmbedTrack
-                  key={kind}
-                  kind={kind}
-                  item={current[kind]}
-                  progress={state.progress[current[kind].id]}
-                  onContinue={() => controls.current[kind]?.play()}
-                  onSpeedAlternative={
-                    kind === "content" &&
-                    current[kind].bvid === "BV1GQgg6yEy5" &&
-                    current[kind].page === 1
-                      ? () => openSpeedAlternative(current[kind])
-                      : undefined
-                  }
-                  loadingAlternative={loadingAlternative}
-                  onChooseFile={
-                    kind === "course" ? chooseCourseFile : undefined
-                  }
-                  onBookmark={() => setBookmark(current[kind])}
-                  onQueue={() => showQueue(kind)}
-                />
-              ) : (
-                <Track
-                  key={kind}
-                  kind={kind}
-                  item={current[kind]}
-                  progress={current[kind] && state.progress[current[kind].id]}
-                  playing={playing[kind]}
-                  rate={prefs[`${kind}Rate`]}
-                  onRate={(rate) => changePrefs({ [`${kind}Rate`]: rate })}
-                  onToggle={() => controls.current[kind]?.toggle()}
-                  onSeek={(value) => controls.current[kind]?.seek(value)}
-                  onQueue={() => showQueue(kind)}
-                  onRestoreEmbed={
-                    kind === "course" && courseFile.url
-                      ? restoreCourseEmbed
-                      : undefined
-                  }
-                />
-              ),
-            )}
-            <div className="player-footnote">
-              <BookmarkSimple size={15} />
-              <span>
-                {hasEmbed
-                  ? "B 站嵌入需要手动记进度，音量由 B 站播放器管理"
-                  : "切换时保留另一边的进度 · 队列播完后，另一边继续"}
-              </span>
-            </div>
-          </div>
-          {queueOpen && (
-            <div className="queue-drawer" role="dialog" aria-label="播放队列">
-              <div className="drawer-header">
-                <div className="segmented">
-                  {["content", "course"].map((k) => (
-                    <button
-                      key={k}
-                      className={queueKind === k ? "selected" : ""}
-                      aria-pressed={queueKind === k}
-                      onClick={() => setQueueKind(k)}
-                    >
-                      {labels[k]}队列 <span>{state.queues[k].ids.length}</span>
-                    </button>
-                  ))}
-                </div>
-                <IconButton
-                  label="关闭队列"
-                  onClick={() => setQueueOpen(false)}
-                >
-                  <X size={21} />
-                </IconButton>
-              </div>
-              <Queue
-                kind={queueKind}
-                state={state}
-                onSelect={switchItem}
-                onRemove={remove}
-                onReorder={(kind, ids) =>
-                  dispatch({ type: "reorder", kind, ids })
-                }
-              />
-              <button
-                className="add-queue-button"
-                onClick={() => {
-                  if (fullscreen) immersive.exit();
-                  setAddKind(queueKind);
-                  setTab("add");
-                  setQueueOpen(false);
-                  setTimeout(
-                    () => document.querySelector("#video-link")?.focus(),
-                    0,
-                  );
-                }}
-              >
-                <Plus size={22} />
-                添加{labels[queueKind]}
-              </button>
-            </div>
-          )}
         </section>
       </div>
-      <nav className="mobile-nav" aria-label="主导航">
-        <button
-          className={tab === "add" ? "active" : ""}
-          aria-current={tab === "add" ? "page" : undefined}
-          onClick={() => {
-            setTab("add");
-            setQueueOpen(false);
-          }}
-        >
-          <ListBullets size={22} />
-          队列
-        </button>
-        <button
-          className={tab === "play" ? "active" : ""}
-          aria-current={tab === "play" ? "page" : undefined}
-          onClick={() => {
-            setTab("play");
-            setQueueOpen(false);
-          }}
-        >
-          <Play size={22} weight={tab === "play" ? "fill" : "regular"} />
-          伴练
-        </button>
-      </nav>
       {message && (
         <div className="toast" role="status">
           <Check size={18} />
@@ -818,6 +779,7 @@ function Composer({ kind, onAdd, notify }) {
       <div className="link-field">
         <input
           id="video-link"
+          autoFocus
           value={input}
           type="text"
           inputMode="url"
@@ -895,41 +857,44 @@ function Composer({ kind, onAdd, notify }) {
     </form>
   );
 }
-function VideoVolume({
-  kind,
-  embedded,
-  startMuted,
-  onStartMuted,
-  volume,
-  onVolume,
-}) {
+function useVideoPopover() {
   const [open, setOpen] = useState(false);
   const widget = useRef(null);
+  const popup = useRef(null);
+  const target = open ? widget.current?.closest(".stage") : null;
   useLayoutEffect(() => {
-    if (!open) return;
-    const popup = widget.current.querySelector(".video-volume-popover");
-    const stage = widget.current.closest(".stage");
+    if (!open || !target || !popup.current) return;
+    const menu = popup.current;
     const position = () => {
-      popup.style.transform = "";
-      const bounds = stage.getBoundingClientRect();
-      const rect = popup.getBoundingClientRect();
-      const x = Math.max(bounds.left + 4, Math.min(rect.left, bounds.right - rect.width - 4));
-      const y = Math.max(bounds.top + 4, Math.min(rect.top, bounds.bottom - rect.height - 4));
-      popup.style.transform = `translate(${x - rect.left}px, ${y - rect.top}px)`;
+      const bounds = target.getBoundingClientRect();
+      const anchor = widget.current.getBoundingClientRect();
+      menu.style.maxWidth = `${Math.max(0, bounds.width - 8)}px`;
+      menu.style.maxHeight = `${Math.max(0, bounds.height - 8)}px`;
+      const rect = menu.getBoundingClientRect();
+      const x = Math.max(bounds.left + 4, Math.min(anchor.right - rect.width, bounds.right - rect.width - 4));
+      const y = Math.max(bounds.top + 4, Math.min(anchor.bottom + 5, bounds.bottom - rect.height - 4));
+      menu.style.left = `${x - bounds.left}px`;
+      menu.style.top = `${y - bounds.top}px`;
     };
     position();
+    menu.querySelector("button,input,select")?.focus({ preventScroll: true });
     const observer = new ResizeObserver(position);
-    observer.observe(stage);
-    observer.observe(popup);
+    observer.observe(target);
+    observer.observe(menu);
     return () => observer.disconnect();
-  }, [open]);
+  }, [open, target]);
   useEffect(() => {
     if (!open) return;
     const close = (event) => {
-      if (!widget.current?.contains(event.target)) setOpen(false);
+      if (!widget.current?.contains(event.target) && !popup.current?.contains(event.target))
+        setOpen(false);
     };
     const escape = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        widget.current?.querySelector("button")?.focus();
+      }
     };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", escape);
@@ -938,6 +903,18 @@ function VideoVolume({
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
+  return { open, setOpen, widget, popup, target };
+}
+
+function VideoVolume({
+  kind,
+  embedded,
+  startMuted,
+  onStartMuted,
+  volume,
+  onVolume,
+}) {
+  const { open, setOpen, widget, popup, target } = useVideoPopover();
   return (
     <div className="video-volume" ref={widget}>
       <IconButton
@@ -951,9 +928,10 @@ function VideoVolume({
           <SpeakerSlash size={19} />
         )}
       </IconButton>
-      {open && (
+      {open && target && createPortal(
         <div
-          className={`video-volume-popover ${embedded ? "embed-sound-options" : ""}`}
+          ref={popup}
+          className={`video-popover video-volume-popover ${embedded ? "embed-sound-options" : ""}`}
         >
           {embedded ? (
             <>
@@ -996,68 +974,16 @@ function VideoVolume({
               </IconButton>
             </>
           )}
-        </div>
+        </div>,
+        target,
       )}
     </div>
   );
 }
 
-function EmbedTrack({
+function VideoOptions({
   kind,
-  item,
-  progress,
-  onContinue,
-  onBookmark,
-  onQueue,
-  onSpeedAlternative,
-  loadingAlternative,
-  onChooseFile,
-}) {
-  const position = progress?.completed ? 0 : progress?.position || 0;
-  return (
-    <div className="track-row embed-track">
-      <div className="track-caption">
-        <strong>{labels[kind]}</strong>
-        <span className="track-title" title={item.title}>
-          {item.title}
-        </span>
-      </div>
-      <div className="embed-track-actions">
-        <button className="small-button" onClick={onContinue}>
-          <Play size={15} weight="fill" />{" "}
-          {position ? `继续 ${formatTime(position)}` : "播放"}
-        </button>
-        <button className="small-button" onClick={onBookmark}>
-          <BookmarkSimple size={16} /> 记进度
-        </button>
-        <button className="switch-button" onClick={onQueue}>
-          <ArrowsLeftRight size={18} /> 换{labels[kind]}
-        </button>
-        {onSpeedAlternative && (
-          <button
-            className="small-button source-action"
-            aria-label="使用可倍速版"
-            disabled={loadingAlternative}
-            onClick={onSpeedAlternative}
-          >
-            {loadingAlternative ? "读取中" : "倍速版"}
-          </button>
-        )}
-        {onChooseFile && (
-          <button
-            className="small-button source-action"
-            aria-label="使用本机训练视频"
-            onClick={onChooseFile}
-          >
-            本机文件
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-function Track({
-  kind,
+  embedded,
   item,
   progress,
   playing,
@@ -1065,75 +991,96 @@ function Track({
   onRate,
   onToggle,
   onSeek,
-  onQueue,
+  onContinue,
+  onSpeedAlternative,
+  loadingAlternative,
+  onChooseFile,
   onRestoreEmbed,
 }) {
-  const duration = progress?.duration || item?.duration || 0,
-    position = progress?.position || 0;
+  const { open, setOpen, widget, popup, target } = useVideoPopover();
+  const duration = progress?.duration || item.duration || 0;
+  const position = progress?.completed ? 0 : progress?.position || 0;
+  const closeAndRun = (action) => {
+    setOpen(false);
+    action();
+  };
   return (
-    <div className={`track-row ${item ? "" : "empty-track"}`}>
-      <IconButton
-        label={`${playing ? "暂停" : "播放"}${labels[kind]}`}
-        className="play-round"
-        onClick={onToggle}
-        disabled={!item}
+    <div className="video-options" ref={widget}>
+      <button
+        className="video-options-trigger"
+        aria-label={`${labels[kind]}播放设置`}
+        title={`${labels[kind]}播放设置`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
       >
-        {playing ? (
-          <Pause size={22} weight="fill" />
-        ) : (
-          <Play size={22} weight="fill" />
-        )}
-      </IconButton>
-      <div className="track-main">
-        <div className="track-caption">
-          <strong>{labels[kind]}</strong>
-          <span className="track-title" title={item?.title}>
-            {item?.title || "队列已播完，可随时添加"}
-          </span>
-          <span className="track-time">
-            {formatTime(position)}
-            <span> / {formatTime(duration)}</span>
-          </span>
-        </div>
-        <input
-          className="timeline"
-          aria-label={`${labels[kind]}播放进度`}
-          type="range"
-          min="0"
-          max={Math.max(duration, 1)}
-          step="1"
-          value={Math.min(position, duration)}
-          onChange={(e) => onSeek(Number(e.target.value))}
-          disabled={!item}
-          style={{
-            "--fill": `${duration ? Math.min((position / duration) * 100, 100) : 0}%`,
-          }}
-        />
-      </div>
-      <select
-        className="rate-select"
-        aria-label={`${labels[kind]}播放倍速`}
-        value={rate}
-        onChange={(e) => onRate(Number(e.target.value))}
-      >
-        {[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((n) => (
-          <option key={n} value={n}>
-            {n}×
-          </option>
-        ))}
-      </select>
-      {onRestoreEmbed && (
-        <button className="small-button" onClick={onRestoreEmbed}>
-          恢复 B 站
-        </button>
-      )}
-      <button className="switch-button" onClick={onQueue}>
-        <ArrowsLeftRight size={20} />
-        <span>换{labels[kind]}</span>
+        {embedded ? onSpeedAlternative ? "倍速版" : <DotsThree size={21} weight="bold" /> : `${rate}×`}
       </button>
+      {open && target && createPortal(
+        <div ref={popup} className="video-popover video-options-popover">
+          <div className="video-options-heading">
+            <strong>{labels[kind]}</strong>
+            <span title={item.title}>{item.title}</span>
+          </div>
+          {embedded ? (
+            <>
+              <button className="small-button" onClick={() => closeAndRun(onContinue)}>
+                <Play size={15} weight="fill" /> {position ? "从书签播放" : "从头播放"}
+              </button>
+              {onSpeedAlternative && (
+                <button className="small-button" disabled={loadingAlternative} onClick={() => closeAndRun(onSpeedAlternative)}>
+                  {loadingAlternative ? "正在读取" : "使用可倍速版"}
+                </button>
+              )}
+              {onChooseFile && (
+                <button className="small-button" onClick={() => closeAndRun(onChooseFile)}>
+                  使用本机训练视频
+                </button>
+              )}
+              <p>{onSpeedAlternative ? "倍速版使用同一期公开直链。B 站嵌入的进度需要手动记录。" : "B 站嵌入的进度需要手动记录，倍速由原播放器支持情况决定。"}</p>
+            </>
+          ) : (
+            <>
+              <div className="video-transport">
+                <IconButton label={`${playing ? "暂停" : "播放"}${labels[kind]}`} onClick={onToggle}>
+                  {playing ? <Pause size={20} weight="fill" /> : <Play size={20} weight="fill" />}
+                </IconButton>
+                <span className="track-time">{formatTime(position)} / {formatTime(duration)}</span>
+              </div>
+              <input
+                className="timeline"
+                aria-label={`${labels[kind]}播放进度`}
+                type="range"
+                min="0"
+                max={Math.max(duration, 1)}
+                step="1"
+                value={Math.min(position, duration)}
+                onChange={(e) => onSeek(Number(e.target.value))}
+              />
+              <label className="video-rate">
+                播放倍速
+                <select
+                  className="rate-select"
+                  aria-label={`${labels[kind]}播放倍速`}
+                  value={rate}
+                  onChange={(e) => onRate(Number(e.target.value))}
+                >
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2, 3].map((n) => (
+                    <option key={n} value={n}>{n}×</option>
+                  ))}
+                </select>
+              </label>
+              {onRestoreEmbed && (
+                <button className="small-button" onClick={() => closeAndRun(onRestoreEmbed)}>恢复 B 站</button>
+              )}
+            </>
+          )}
+        </div>,
+        target,
+      )}
     </div>
   );
 }
+
 function SyncDialog({ syncKey, syncStatus, join, onClose, notify, onRefresh }) {
   const [value, setValue] = useState(""),
     [busy, setBusy] = useState(false),

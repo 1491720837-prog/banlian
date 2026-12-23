@@ -1,4 +1,4 @@
-const CACHE = "banlian-shell-v040-preview2";
+const CACHE = "banlian-shell-v040-preview3";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) =>
   event.waitUntil(

@@ -75,14 +75,14 @@ export function PipFrame({
       move =
         e.target.closest("[data-pip-move]") ||
         (e.target.closest(".pip-toolbar") &&
-          !e.target.closest("button,input,select,a,.video-volume-popover")) ||
+          !e.target.closest("button,input,select,a,.video-popover")) ||
         (immersive &&
-          !e.target.closest("button,input,select,a,.video-volume-popover"));
+          !e.target.closest("button,input,select,a,.video-popover"));
     if (
       !resize &&
       !move &&
       (e.pointerType !== "touch" ||
-        e.target.closest("button,input,select,a,.video-volume-popover"))
+        e.target.closest("button,input,select,a,.video-popover"))
     )
       return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
