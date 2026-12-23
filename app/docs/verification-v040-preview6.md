@@ -10,3 +10,7 @@ Validation in Chromium: default theme, brand image loading, no duplicated deskto
 ## v0.4.0-preview.7 content card proportions
 
 At 390×844 the two-item sheet measures 349px with 12px bottom padding. Full rounded UI regression checks passed, including drawer dismissal and fullscreen. At 1194×834 desktop/iPad cards use the reduced radius. Build, 30 automated tests and 5 Sites checks passed. [Screenshots](../output/playwright/v040-preview7/).
+
+## v0.4.0-preview.8 larger cards
+
+Both target viewports verified with increased row/cover dimensions. The 390×844 two-item sheet is 381px with 12px bottom padding; desktop queue toggle, mobile touch swipe and keyboard dismissal, add and fullscreen checks passed. Build, 30 tests and 5 Sites checks passed. [Screenshots](../output/playwright/v040-preview8/).

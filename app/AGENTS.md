@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.8: User confirmed the existing card corner radii and requested higher rows and larger thumbnails on web and phone. Use 92×64 desktop/landscape and 110×76 portrait phone thumbnails with increased vertical padding, retaining radius and responsive sheet behavior.
+
 - v0.4.0-preview.7: User requested more restrained content-card corners and less flattened phone rows. Use 16–18px card radii, 10–11px thumbnail radii, and larger portrait-phone thumbnails/row height. Buttons and tabs retain the selected capsule styling.
 
 - v0.4.0-preview.6: User selected Volt fluorescent yellow-green. Make Volt default, use full capsule controls and segmented tabs with more generous card/video corner radii. Remove the side queue and sheet X close control; desktop/iPad uses the existing queue visibility toggle, compact sheet supports downward handle swipe and accessible tap/keyboard dismissal. User requested a more distinctive dual-video-window app icon.
