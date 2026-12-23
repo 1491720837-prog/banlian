@@ -110,6 +110,7 @@ function QueueItem({ item, progress, current, onSelect, onRemove }) {
       <button
         className="queue-item-main"
         onClick={onSelect}
+        aria-current={current ? "true" : undefined}
         aria-label={`${external ? "原站打开" : progress?.position && !progress.completed ? "继续播放" : "播放"}：${item.title}`}
       >
         {item.cover ? (

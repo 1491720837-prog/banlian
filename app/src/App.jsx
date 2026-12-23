@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowsOut,
   ArrowsIn,
   ArrowsLeftRight,
   ArrowClockwise,
-  Barbell,
   BookmarkSimple,
   Check,
   CloudCheck,
@@ -12,7 +11,6 @@ import {
   Copy,
   Devices,
   DotsSix,
-  LinkSimple,
   ListBullets,
   Pause,
   Play,
@@ -94,7 +92,6 @@ function Brand() {
         <Play weight="fill" size={23} />
       </span>
       <strong>伴练</strong>
-      <span className="brand-caption">同时运动 · 同时学习</span>
     </div>
   );
 }
@@ -337,21 +334,17 @@ export function App() {
               <button
                 key={k}
                 className={addKind === k ? "selected" : ""}
+                aria-pressed={addKind === k}
                 onClick={() => setAddKind(k)}
               >
-                {k === "content" ? (
-                  <BookmarkSimple size={17} />
-                ) : (
-                  <Barbell size={17} />
-                )}
-                添加{labels[k]}
+                {labels[k]} <span>{state.queues[k].ids.length}</span>
               </button>
             ))}
           </div>
           <Composer kind={addKind} onAdd={add} notify={notify} />
           <div className="queue-heading">
             <h2>{labels[addKind]}队列</h2>
-            <span>{state.queues[addKind].ids.length} 条</span>
+            <span>拖动排序</span>
           </div>
           <Queue
             kind={addKind}
@@ -411,12 +404,24 @@ export function App() {
             }
           >
             <span className="session-label">
-              <span className="live-dot" />
-              {Object.values(playing).some(Boolean)
-                ? "正在伴练"
-                : "准备好，就开始"}
+              伴练播放
             </span>
             <div>
+              <button
+                className="quiet-button queue-toggle"
+                aria-expanded={queueOpen}
+                onClick={() => {
+                  setQueueOpen(!queueOpen);
+                  setQueueKind("course");
+                }}
+              >
+                <ListBullets size={18} />
+                播放队列
+                <span className="count-badge">
+                  {state.queues.content.ids.length +
+                    state.queues.course.ids.length}
+                </span>
+              </button>
               <button
                 className="quiet-button"
                 disabled={!both}
@@ -547,9 +552,7 @@ export function App() {
             )}
             {!current.content && !current.course && (
               <div className="stage-empty">
-                <Play size={40} weight="fill" />
-                <h2>留一点时间，给身体和好内容</h2>
-                <p>添加学习内容或锻炼课程，就能开始。</p>
+                <h2>添加视频，开始伴练</h2>
                 <button
                   className="primary-button"
                   onClick={() => {
@@ -569,42 +572,24 @@ export function App() {
               fullscreen && !controlsVisible && !queueOpen ? true : undefined
             }
           >
-            <div className="shelf-heading">
-              <button
-                className="quiet-button"
-                onClick={toggleAll}
-                disabled={!hasNative}
-              >
-                {Object.values(playing).some(Boolean) ? (
-                  <Pause weight="fill" size={17} />
-                ) : (
-                  <Play weight="fill" size={17} />
-                )}
-                {hasEmbed
-                  ? hasNative
+            {hasNative && (
+              <div className="shelf-heading">
+                <button className="quiet-button" onClick={toggleAll}>
+                  {Object.values(playing).some(Boolean) ? (
+                    <Pause weight="fill" size={17} />
+                  ) : (
+                    <Play weight="fill" size={17} />
+                  )}
+                  {hasEmbed
                     ? Object.values(playing).some(Boolean)
                       ? "暂停非 B 站视频"
                       : "播放非 B 站视频"
-                    : "请在 B 站画面内播放"
-                  : Object.values(playing).some(Boolean)
-                    ? "一起暂停"
-                    : "一起播放"}
-              </button>
-              <button
-                className={`quiet-button ${queueOpen ? "amber" : ""}`}
-                onClick={() => {
-                  setQueueOpen(!queueOpen);
-                  setQueueKind("course");
-                }}
-              >
-                <ListBullets size={18} />
-                播放队列
-                <span className="count-badge">
-                  {state.queues.content.ids.length +
-                    state.queues.course.ids.length}
-                </span>
-              </button>
-            </div>
+                    : Object.values(playing).some(Boolean)
+                      ? "一起暂停"
+                      : "一起播放"}
+                </button>
+              </div>
+            )}
             {["content", "course"].map((kind) =>
               isEmbedded(kind) ? (
                 <EmbedTrack
@@ -658,13 +643,13 @@ export function App() {
           </div>
           {queueOpen && (
             <div className="queue-drawer" role="dialog" aria-label="播放队列">
-              <div className="drawer-handle" />
               <div className="drawer-header">
                 <div className="segmented">
                   {["content", "course"].map((k) => (
                     <button
                       key={k}
                       className={queueKind === k ? "selected" : ""}
+                      aria-pressed={queueKind === k}
                       onClick={() => setQueueKind(k)}
                     >
                       {labels[k]}队列 <span>{state.queues[k].ids.length}</span>
@@ -703,7 +688,6 @@ export function App() {
                 <Plus size={22} />
                 添加{labels[queueKind]}
               </button>
-              <p className="drawer-note">随时替换这一边，另一边保持播放。</p>
             </div>
           )}
         </section>
@@ -711,16 +695,18 @@ export function App() {
       <nav className="mobile-nav" aria-label="主导航">
         <button
           className={tab === "add" ? "active" : ""}
+          aria-current={tab === "add" ? "page" : undefined}
           onClick={() => {
             setTab("add");
             setQueueOpen(false);
           }}
         >
-          <Plus size={22} />
-          添加
+          <ListBullets size={22} />
+          队列
         </button>
         <button
-          className={tab === "play" && !queueOpen ? "active" : ""}
+          className={tab === "play" ? "active" : ""}
+          aria-current={tab === "play" ? "page" : undefined}
           onClick={() => {
             setTab("play");
             setQueueOpen(false);
@@ -728,13 +714,6 @@ export function App() {
         >
           <Play size={22} weight={tab === "play" ? "fill" : "regular"} />
           伴练
-        </button>
-        <button
-          className={queueOpen ? "active" : ""}
-          onClick={() => showQueue(queueKind)}
-        >
-          <ListBullets size={22} />
-          队列
         </button>
       </nav>
       {message && (
@@ -834,8 +813,7 @@ function Composer({ kind, onAdd, notify }) {
   return (
     <form className="composer" onSubmit={add}>
       <label htmlFor="video-link">
-        <LinkSimple size={20} />
-        粘贴视频链接
+        视频链接
       </label>
       <div className="link-field">
         <input
@@ -845,7 +823,7 @@ function Composer({ kind, onAdd, notify }) {
           inputMode="url"
           autoComplete="off"
           spellCheck="false"
-          placeholder="B站、芒果TV、MP4 / WebM 或网页链接"
+          placeholder="粘贴 B 站、芒果 TV 或其他链接"
           onChange={(e) => {
             controller.current?.abort();
             setLoading(false);
@@ -927,6 +905,24 @@ function VideoVolume({
 }) {
   const [open, setOpen] = useState(false);
   const widget = useRef(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const popup = widget.current.querySelector(".video-volume-popover");
+    const stage = widget.current.closest(".stage");
+    const position = () => {
+      popup.style.transform = "";
+      const bounds = stage.getBoundingClientRect();
+      const rect = popup.getBoundingClientRect();
+      const x = Math.max(bounds.left + 4, Math.min(rect.left, bounds.right - rect.width - 4));
+      const y = Math.max(bounds.top + 4, Math.min(rect.top, bounds.bottom - rect.height - 4));
+      popup.style.transform = `translate(${x - rect.left}px, ${y - rect.top}px)`;
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(stage);
+    observer.observe(popup);
+    return () => observer.disconnect();
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const close = (event) => {
@@ -1026,24 +1022,6 @@ function EmbedTrack({
           {item.title}
         </span>
       </div>
-      {onSpeedAlternative && (
-        <button
-          className="small-button speed-alternative"
-          disabled={loadingAlternative}
-          onClick={onSpeedAlternative}
-        >
-          {loadingAlternative ? "正在读取" : "使用可倍速版"}
-        </button>
-      )}
-      {onChooseFile && (
-        <button
-          className="small-button"
-          onClick={onChooseFile}
-          title="选择本机同一节课的 MP4，继续原进度"
-        >
-          使用本机训练视频
-        </button>
-      )}
       <div className="embed-track-actions">
         <button className="small-button" onClick={onContinue}>
           <Play size={15} weight="fill" />{" "}
@@ -1055,6 +1033,25 @@ function EmbedTrack({
         <button className="switch-button" onClick={onQueue}>
           <ArrowsLeftRight size={18} /> 换{labels[kind]}
         </button>
+        {onSpeedAlternative && (
+          <button
+            className="small-button source-action"
+            aria-label="使用可倍速版"
+            disabled={loadingAlternative}
+            onClick={onSpeedAlternative}
+          >
+            {loadingAlternative ? "读取中" : "倍速版"}
+          </button>
+        )}
+        {onChooseFile && (
+          <button
+            className="small-button source-action"
+            aria-label="使用本机训练视频"
+            onClick={onChooseFile}
+          >
+            本机文件
+          </button>
+        )}
       </div>
     </div>
   );
@@ -1165,7 +1162,7 @@ function SyncDialog({ syncKey, syncStatus, join, onClose, notify, onRefresh }) {
       <div className="dialog-heading">
         <h2>
           <Devices size={25} />
-          让进度跟着你走
+          设备同步
         </h2>
         <IconButton label="关闭同步设置" onClick={onClose}>
           <X size={21} />

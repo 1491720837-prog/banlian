@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.1: The user asked for Impeccable Distill and provided Hang Later screenshots and repository (https://github.com/yuxuanfuego/hang-later) as the visual reference. Prefer warm paper-white and gray surfaces, black actions, thin rules, bold compact Chinese headings, monospaced time/count metadata, and paper-tinted active rows. Keep queue and playback focused, with two mobile navigation items. Preserve the prior media and sync behavior. This is a review branch awaiting the user's aesthetic feedback.
+
 - v0.3.9: Bilibili's desktop external player accepts 1/0, but its mobile redirect's boolean parser requires "true". Preserve string booleans for mute and use "true" for autoplay when the user chooses silent start. Do not change mobile audible tap-to-start. This controls startup only, never a live volume slider.
 
 - v0.3.8: Allow a user-selected MP4 for the current Bilibili course. Store it in browser IndexedDB keyed to the course, use the native slider, and never upload its bytes. The linked Bilibili item and bookmark remain in sync; other devices need their own copy. Do not present embedded start mute as a reliable live volume control.
