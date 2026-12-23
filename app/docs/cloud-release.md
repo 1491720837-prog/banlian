@@ -90,3 +90,13 @@ Chrome 以 iPad 尺寸验证改起播声音不重建 iframe，选择可倍速版
 2026-11-20 21:24（北京时间），原址发布成功。Sites 部署 appgdep_6b0049f6efc881918f6a8747d702ef75，源码镜像 df19a8f72153697f71fff05dd36e452bb47e1af2。
 
 B 站官方外链会按移动浏览器标识跳转到 mbplayer.html。该页面布尔参数只认 true。两节原 B 站课程在桌面 Chrome 模拟安卓和 iPad 的对照测试中，旧版数字 1 均被读成 false。改为 true 后实际媒体 muted=true、播放时间继续增长。在伴练页面实测可倍速内容以 1.5 倍有声播放、B 站课程以 1 倍静音继续。30 项检查和生产构建通过。尚未在安卓/iPad 真机验证，也不提供 B 站实时音量滑块。
+
+## v0.4.0 荧光黄绿正式版
+
+2026-12-23 18:19（北京时间），用户批准将最新版发布到原域名。Sites 返回发布成功，线上地址 https://banlian.flowerymidge4.chatgpt.site/ 。
+
+- GitHub release tag `v0.4.0`，提交 `7dc82de6476499a3496826ab3bb7718514d75c03`。
+- Sites 源码镜像 `ff16125a5d47ff3a93bc7bd981f2b901db9924e5`。
+- 部署 `appgdep_6b2ba01dd70c81918e865a0203e908a7`，环境变量版本 2，原项目和 R2 绑定保留。
+- 在独立 Sites checkout 构建、30 项自动化检查和 5 项 Sites 检查通过。使用已确认的 v0.4.0-preview.8 界面。
+- 站点状态 active，权限为仅 owner 的自定义访问策略。发布后从未登录的网络请求返回 HTTP 401、Sign in required；没有返回用户手机截图中的 Cloudflare blocked 页面。用户设备上的安全服务拦截及登录后实际播放仍需要真机确认。内置浏览器尝试打开线上地址报告网络错误。
