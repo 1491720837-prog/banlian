@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.5: User confirmed the existing interaction and information architecture and requested two visual studies based on supplied references: blue-green mist and white rounded controls, or graphite with yellow-green actions and light active cards. Review via `?visual=mist` and `?visual=volt`. Keep the current default appearance until the user chooses.
+
 - v0.4.0-preview.4: User asked to eliminate the unused blank area below the add button in the phone bottom sheet. Use intrinsic content height with the existing portrait/fullscreen maximum-height limits. Long lists remain internally scrollable; opening the add form increases the height only as needed.
 
 - v0.4.0-preview.3: User chose the IINA-inspired near-black and rounded button treatment. They explicitly requested a single responsive queue component: default expanded left collapsible sidebar on desktop/iPad, bottom sheet on compact phones, collapses on entering fullscreen and reopens on the same side/sheet. Queue tabs and list first; add link form is revealed only on demand. Remove the persistent horizontal dual-control shelf and duplicate switch/drawer navigation. Keep playback settings, volume, native rate/seek and manual bookmark accessible on their respective video; previous Bilibili constraints and independent queue/position semantics remain. Preserve mounted players while showing/hiding queues or entering fullscreen.
