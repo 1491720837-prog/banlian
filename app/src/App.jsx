@@ -13,6 +13,7 @@ import {
   Devices,
   DotsSix,
   DotsThree,
+  Minus,
   ListBullets,
   Pause,
   Play,
@@ -92,7 +93,7 @@ function Brand() {
   return (
     <div className="brand">
       <span className="brand-symbol">
-        <Play weight="fill" size={23} />
+        <img src="/icons/brand-symbol.svg" alt="" />
       </span>
       <strong>伴练</strong>
     </div>
@@ -116,7 +117,7 @@ export function App() {
     stage = useRef(null),
     shell = useRef(null),
     queueToggle = useRef(null),
-    queueClose = useRef(null),
+    sheetGrip = useRef(null),
     queueBeforeFullscreen = useRef(null),
     sheetSwipeStart = useRef(null),
     messageTimer = useRef(null),
@@ -142,7 +143,7 @@ export function App() {
     // of the user's subsequent queue toggles while fullscreen is active.
   }, [fullscreen]);
   useEffect(() => {
-    if (compact && queueOpen) queueClose.current?.focus();
+    if (compact && queueOpen) sheetGrip.current?.focus();
   }, [compact, queueOpen]);
   const current = Object.fromEntries(
     ["content", "course"].map((k) => [
@@ -382,19 +383,27 @@ export function App() {
           aria-label="播放队列"
           aria-modal={compact && queueOpen ? true : undefined}
         >
-          <div
+          <button
+            type="button"
             className="sheet-grip"
-            aria-hidden="true"
+            ref={sheetGrip}
+            aria-label="收起队列"
+            title="下滑或点击收起"
             onPointerDown={(e) => {
               sheetSwipeStart.current = e.clientY;
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerUp={(e) => {
-              if (sheetSwipeStart.current !== null && e.clientY - sheetSwipeStart.current > 44)
-                closeQueue();
+              if (sheetSwipeStart.current !== null) {
+                const distance = e.clientY - sheetSwipeStart.current;
+                if (distance > 44 || Math.abs(distance) < 10) closeQueue();
+              }
               sheetSwipeStart.current = null;
             }}
             onPointerCancel={() => { sheetSwipeStart.current = null; }}
+            onClick={(e) => {
+              if (e.detail === 0) closeQueue();
+            }}
           />
           <div className="drawer-header">
             <div className="segmented">
@@ -414,15 +423,6 @@ export function App() {
                 </button>
               ))}
             </div>
-            <button
-              className="icon-button"
-              ref={queueClose}
-              onClick={closeQueue}
-              aria-label="关闭队列"
-              title="收起队列"
-            >
-              <X size={21} />
-            </button>
           </div>
           <div className="queue-scroll">
             <Queue
@@ -439,7 +439,7 @@ export function App() {
               aria-controls="add-video"
               onClick={() => setAddExpanded(!addExpanded)}
             >
-              {addExpanded ? <X size={18} /> : <Plus size={20} />}
+              {addExpanded ? <Minus size={18} /> : <Plus size={20} />}
               {addExpanded ? "收起添加" : `添加${labels[queueKind]}`}
             </button>
             {addExpanded && (

@@ -1,4 +1,4 @@
-/* Two opt-in visual studies. The original presentation is the default. */
+/* Selected Volt appearance and the earlier Mist review variant. */
 html[data-visual="mist"] {
   --paper: #143139;
   --rail: #1d3d45;
@@ -178,4 +178,35 @@ html[data-visual="volt"] .queue-scrim { background: #14151c94; }
   html:is([data-visual="mist"], [data-visual="volt"]) .queue-panel {
     border-radius: 24px 24px 0 0;
   }
+}
+
+/* Rounded finishing for the selected Volt appearance. */
+html[data-visual="volt"] .segmented,
+html[data-visual="volt"] .segmented button,
+html[data-visual="volt"] .primary-button,
+html[data-visual="volt"] .add-queue-button,
+html[data-visual="volt"] .quiet-button,
+html[data-visual="volt"] .small-button,
+html[data-visual="volt"] .secondary-button,
+html[data-visual="volt"] .icon-button,
+html[data-visual="volt"] .video-options-trigger,
+html[data-visual="volt"] .video-bookmark,
+html[data-visual="volt"] .bili-start,
+html[data-visual="volt"] .link-field,
+html[data-visual="volt"] select,
+html[data-visual="volt"] .sync-dialog input {
+  border-radius: 999px;
+}
+html[data-visual="volt"] .stage { border-radius: 24px; }
+html[data-visual="volt"] .is-fullscreen .stage { border-radius: 0; }
+html[data-visual="volt"] .pip-video { border-radius: 16px; }
+html[data-visual="volt"] .queue-item { border-radius: 24px; }
+html[data-visual="volt"] .queue-item-main > img,
+html[data-visual="volt"] .queue-item-main > .source-cover { border-radius: 14px; }
+html[data-visual="volt"] .video-popover,
+html[data-visual="volt"] .sync-dialog { border-radius: 24px; }
+html[data-visual="volt"] .link-field input { border-radius: 999px; }
+html[data-visual="volt"] .stage-empty .primary-button { color: var(--on-accent); }
+@media (max-width: 767px), (max-width: 1000px) and (max-height: 600px) {
+  html[data-visual="volt"] .queue-panel { border-radius: 32px 32px 0 0; }
 }

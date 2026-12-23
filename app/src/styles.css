@@ -52,6 +52,7 @@ input::placeholder { color: var(--muted); }
   display: grid; place-items: center; width: 34px; height: 34px;
   border-radius: 50%; background: var(--ink); color: var(--paper);
 }
+.brand-symbol img { display: block; width: 100%; height: 100%; }
 .brand strong { font-family: "Arial Narrow", "PingFang SC", "Noto Sans CJK SC", sans-serif; font-size: 23px; font-weight: 800; }
 .header-actions { gap: 16px; }
 .sync-status { gap: 6px; font-size: 12px; color: var(--muted); }
@@ -296,7 +297,8 @@ button:hover:not(:disabled) { background-color: var(--hover); }
     background: var(--surface);
   }
   .queue-panel.is-adding { max-height: min(86dvh, 680px); }
-  .sheet-grip { display: grid; flex: none; height: 20px; place-items: center; touch-action: none; }
+  .sheet-grip { display: grid; flex: none; height: 28px; width: 100%; padding: 0; border-radius: 999px; place-items: center; touch-action: none; }
+  .sheet-grip:hover:not(:disabled) { background: transparent; }
   .sheet-grip::after { content: ""; width: 34px; height: 4px; border-radius: 3px; background: var(--control-line); }
   .drawer-header { margin-bottom: 10px; }
   .queue-item-main > img, .queue-item-main > .source-cover { width: 79px; height: 50px; }
