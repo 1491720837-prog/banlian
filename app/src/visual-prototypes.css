@@ -200,13 +200,33 @@ html[data-visual="volt"] .sync-dialog input {
 html[data-visual="volt"] .stage { border-radius: 24px; }
 html[data-visual="volt"] .is-fullscreen .stage { border-radius: 0; }
 html[data-visual="volt"] .pip-video { border-radius: 16px; }
-html[data-visual="volt"] .queue-item { border-radius: 24px; }
+html[data-visual="volt"] .queue-item { border-radius: 16px; }
 html[data-visual="volt"] .queue-item-main > img,
-html[data-visual="volt"] .queue-item-main > .source-cover { border-radius: 14px; }
+html[data-visual="volt"] .queue-item-main > .source-cover { border-radius: 10px; }
 html[data-visual="volt"] .video-popover,
 html[data-visual="volt"] .sync-dialog { border-radius: 24px; }
 html[data-visual="volt"] .link-field input { border-radius: 999px; }
 html[data-visual="volt"] .stage-empty .primary-button { color: var(--on-accent); }
 @media (max-width: 767px), (max-width: 1000px) and (max-height: 600px) {
   html[data-visual="volt"] .queue-panel { border-radius: 32px 32px 0 0; }
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  html[data-visual="volt"] .queue-item {
+    border-radius: 18px;
+    padding: 12px 3px;
+  }
+  html[data-visual="volt"] .queue-item-main {
+    min-height: 64px;
+  }
+  html[data-visual="volt"] .queue-item-main > img,
+  html[data-visual="volt"] .queue-item-main > .source-cover {
+    width: 92px;
+    height: 64px;
+    border-radius: 11px;
+  }
+  html[data-visual="volt"] .queue-item-main strong {
+    font-size: 14px;
+    line-height: 1.45;
+  }
 }

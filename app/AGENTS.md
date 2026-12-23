@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.7: User requested more restrained content-card corners and less flattened phone rows. Use 16–18px card radii, 10–11px thumbnail radii, and larger portrait-phone thumbnails/row height. Buttons and tabs retain the selected capsule styling.
+
 - v0.4.0-preview.6: User selected Volt fluorescent yellow-green. Make Volt default, use full capsule controls and segmented tabs with more generous card/video corner radii. Remove the side queue and sheet X close control; desktop/iPad uses the existing queue visibility toggle, compact sheet supports downward handle swipe and accessible tap/keyboard dismissal. User requested a more distinctive dual-video-window app icon.
 
 - v0.4.0-preview.5: User confirmed the existing interaction and information architecture and requested two visual studies based on supplied references: blue-green mist and white rounded controls, or graphite with yellow-green actions and light active cards. Review via `?visual=mist` and `?visual=volt`. Keep the current default appearance until the user chooses.
