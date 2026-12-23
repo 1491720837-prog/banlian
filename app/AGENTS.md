@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.4: User asked to eliminate the unused blank area below the add button in the phone bottom sheet. Use intrinsic content height with the existing portrait/fullscreen maximum-height limits. Long lists remain internally scrollable; opening the add form increases the height only as needed.
+
 - v0.4.0-preview.3: User chose the IINA-inspired near-black and rounded button treatment. They explicitly requested a single responsive queue component: default expanded left collapsible sidebar on desktop/iPad, bottom sheet on compact phones, collapses on entering fullscreen and reopens on the same side/sheet. Queue tabs and list first; add link form is revealed only on demand. Remove the persistent horizontal dual-control shelf and duplicate switch/drawer navigation. Keep playback settings, volume, native rate/seek and manual bookmark accessible on their respective video; previous Bilibili constraints and independent queue/position semantics remain. Preserve mounted players while showing/hiding queues or entering fullscreen.
 
 - v0.4.0-preview.2: The user requested dark background and light foreground text, icons, and borders for the Distill preview. Adopt Hang Later's original dark charcoal palette with ivory type, stronger legible control outlines, and inverted primary actions. The other two references (Linear cool gray, IINA cinema black) are screenshot-only comparisons for review. Preserve the existing preview route and player functionality.

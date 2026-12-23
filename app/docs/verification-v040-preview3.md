@@ -17,3 +17,9 @@ Adding a URL reveals the form in the same queue, and the form closes on successf
 - Browser viewport and fixture checks do not establish real Android/iPad simultaneous playback or solve Bilibili cross-origin live audio and speed restrictions.
 
 Evidence in [output/playwright/v040-preview3](../output/playwright/v040-preview3/). The native check screenshots show the generated test video. The other screenshots use existing demo covers or queue entries.
+
+## v0.4.0-preview.4 content-sized phone sheet
+
+At 390×844 in isolated Chromium, the empty, one-item and two-item sheet heights were 222, 227 and 298 CSS px. Bottom gap after the add button was 12 px. With the add form open the sheet measured 450 px, and it returned to 298 px on collapse. A nine-item test queue reached the previous 489.52px maximum height and scrolled internally. At 844×390 fullscreen the sheet remained bottom docked and capped at 241.8px, with internal scrolling. Build, 30 automated tests and 5 Sites checks passed. These are browser viewport checks; physical-device review remains open.
+
+[Short queue, expanded form, and long queue screenshots](../output/playwright/v040-preview4/).

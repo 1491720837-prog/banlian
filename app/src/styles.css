@@ -290,12 +290,12 @@ button:hover:not(:disabled) { background-color: var(--hover); }
   .queue-scrim { display: block; position: fixed; inset: 0; z-index: 20; background: #0007; }
   .queue-panel {
     position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; width: 100%;
-    height: min(58dvh, 520px); max-height: calc(100dvh - 8px);
+    height: auto; max-height: min(58dvh, 520px);
     padding: 8px 16px max(12px, env(safe-area-inset-bottom));
     border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0;
     background: var(--surface);
   }
-  .queue-panel.is-adding { height: min(86dvh, 680px); }
+  .queue-panel.is-adding { max-height: min(86dvh, 680px); }
   .sheet-grip { display: grid; flex: none; height: 20px; place-items: center; touch-action: none; }
   .sheet-grip::after { content: ""; width: 34px; height: 4px; border-radius: 3px; background: var(--control-line); }
   .drawer-header { margin-bottom: 10px; }
@@ -303,8 +303,8 @@ button:hover:not(:disabled) { background-color: var(--hover); }
   .queue-drag-handle, .queue-remove { width: 34px; }
   .queue-panel .segmented button { font-size: 14px; }
   .sync-dialog { padding: 17px; }
-  .immersive-active .queue-panel { max-height: calc(100dvh - 8px); height: min(62dvh, 520px); }
-  .immersive-active .queue-panel.is-adding { height: min(86dvh, 680px); }
+  .immersive-active .queue-panel { max-height: min(62dvh, 520px); }
+  .immersive-active .queue-panel.is-adding { max-height: min(86dvh, 680px); }
 }
 @media (max-width: 1000px) and (max-height: 600px) and (orientation: landscape) {
   .queue-panel { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
