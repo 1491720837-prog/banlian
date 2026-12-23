@@ -2,6 +2,8 @@
 
 ## Product decisions
 
+- v0.4.0-preview.2: The user requested dark background and light foreground text, icons, and borders for the Distill preview. Adopt Hang Later's original dark charcoal palette with ivory type, stronger legible control outlines, and inverted primary actions. The other two references (Linear cool gray, IINA cinema black) are screenshot-only comparisons for review. Preserve the existing preview route and player functionality.
+
 - v0.4.0-preview.1: The user asked for Impeccable Distill and provided Hang Later screenshots and repository (https://github.com/yuxuanfuego/hang-later) as the visual reference. Prefer warm paper-white and gray surfaces, black actions, thin rules, bold compact Chinese headings, monospaced time/count metadata, and paper-tinted active rows. Keep queue and playback focused, with two mobile navigation items. Preserve the prior media and sync behavior. This is a review branch awaiting the user's aesthetic feedback.
 
 - v0.3.9: Bilibili's desktop external player accepts 1/0, but its mobile redirect's boolean parser requires "true". Preserve string booleans for mute and use "true" for autoplay when the user chooses silent start. Do not change mobile audible tap-to-start. This controls startup only, never a live volume slider.
