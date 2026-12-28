@@ -2,8 +2,6 @@
 
 伴练是一款可以边看视频、边跟练的网页播放器。**大屏放想看的，小窗放今天练的。**
 
-[打开伴练](https://banlian.flowerymidge4.chatgpt.site/)（目前仅限创建者登录） · [看 17 秒实录](#伴练怎么用) · [在本地试试](#本地运行)
-
 ![伴练播放界面。大屏是硅谷 101 对话曹原，小窗里欧阳春晓正在示范肩背动作，画面下方留出了字幕。](app/output/playwright/v040-readme-player.png)
 
 大屏播放[硅谷 101 对话曹原，聊 AI for Science](https://www.bilibili.com/video/BV1GQgg6yEy5/)，小窗跟练[欧阳春晓的肩背操](https://www.bilibili.com/video/BV1Gz421C7G1/)。
